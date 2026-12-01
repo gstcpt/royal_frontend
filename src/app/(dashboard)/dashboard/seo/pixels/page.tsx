@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { fetchApi } from '@/lib/api';
 import {
   MarketingPixelsConfig,
+  ensureMarketingPixelsInitialized,
   trackMarketingEvent,
 } from '@/components/storefront/MarketingPixelsTracker';
 
@@ -38,10 +39,18 @@ function extractMetaContent(raw: string): string {
   return match ? match[1].trim() : raw;
 }
 
+function isLikelyAccessToken(raw: string): boolean {
+  const s = String(raw || '').trim();
+  return /^EAA[A-Za-z0-9]{12,}/i.test(s) || s.length > 96;
+}
+
 const INITIAL_STATE: MarketingPixelsConfig = {
   metaPixelEnabled: false,
   metaPixelId: '',
   facebookDomainVerification: '',
+  metaCapiEnabled: false,
+  metaCapiAccessToken: '',
+  metaTestEventCode: '',
   tiktokPixelEnabled: false,
   tiktokPixelId: '',
   ga4Enabled: false,
@@ -185,9 +194,9 @@ const PIXELS_GUIDE_STEPS: ViewGuideStep[] = [
       },
       {
         label: 'Domaine Canonique (Optionnel)',
-        example: 'https://royalfrontend.vercel.app',
+        example: 'https://royalelectro.tn',
         steps: [
-          'Indiquez l’URL principale publique sans « / » final (ex: https://royalfrontend.vercel.app ou votre domaine .tn).',
+          'Indiquez l’URL principale publique sans « / » final (ex: https://royalelectro.tn).',
         ],
       },
       {
@@ -307,10 +316,8 @@ export default function MarketingPixelsSeoPage() {
     }
   };
 
-  const handleTestPixel = () => {
-    if (typeof window !== 'undefined') {
-      window.__royalPixelsConfig = form;
-    }
+  const handleTestPixel = async () => {
+    ensureMarketingPixelsInitialized(form);
     trackMarketingEvent('PageView', { page_path: '/test-pixel-event' });
     trackMarketingEvent('AddToCart', {
       value: 199,
@@ -326,11 +333,31 @@ export default function MarketingPixelsSeoPage() {
       form.snapPixelEnabled && form.snapPixelId ? 'Snapchat Pixel' : null,
     ].filter(Boolean);
 
+    let capiSuffix = '';
+    if (form.metaPixelEnabled && form.metaPixelId && form.metaCapiEnabled) {
+      try {
+        const res = await fetchApi('/storefront-cms/marketing-pixels/capi-test', {
+          method: 'POST',
+          body: JSON.stringify({ config: form }),
+        });
+        const r = res?.data || res;
+        if (r?.sent) {
+          capiSuffix = ` + Meta CAPI OK (${r.eventsReceived || 1} reçu)`;
+        } else if (r?.error) {
+          setToast({ type: 'error', text: `Erreur Meta CAPI : ${r.error}` });
+          return;
+        }
+      } catch (err: any) {
+        setToast({ type: 'error', text: err?.message || 'Erreur lors du test Meta CAPI.' });
+        return;
+      }
+    }
+
     setToast({
       type: 'success',
       text:
         activeNames.length > 0
-          ? `Événement test (PageView + AddToCart) déclenché pour : ${activeNames.join(', ')}.`
+          ? `Événement test déclenché pour : ${activeNames.join(', ')}${capiSuffix}.`
           : 'Aucun pixel actif avec un identifiant renseigné pour le test.',
     });
   };
@@ -522,7 +549,7 @@ export default function MarketingPixelsSeoPage() {
               onChange={(e) => setForm((p) => ({ ...p, metaPixelId: e.target.value }))}
             />
             <Input
-              label="Meta Domain Verification (Optionnel — balise meta)"
+              label="Meta Domain Verification (code court ou balise HTML)"
               placeholder="ex: abc123xyz456..."
               value={form.facebookDomainVerification}
               onChange={(e) =>
@@ -532,6 +559,62 @@ export default function MarketingPixelsSeoPage() {
                 }))
               }
             />
+            {isLikelyAccessToken(form.facebookDomainVerification) && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] space-y-2">
+                <p className="font-semibold">
+                  Attention : cette valeur ressemble à un jeton d’accès Conversions API (EAA...), pas à un code de vérification de domaine Meta.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="text-[11px] border-amber-400 bg-white hover:bg-amber-100"
+                  onClick={() =>
+                    setForm((p) => ({
+                      ...p,
+                      metaCapiEnabled: true,
+                      metaCapiAccessToken: p.facebookDomainVerification.trim(),
+                      facebookDomainVerification: '',
+                    }))
+                  }
+                >
+                  Déplacer vers Conversions API (CAPI)
+                </Button>
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-[#E6E1D6]/70 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-[#1D232E] block">
+                    Meta Conversions API (CAPI — Suivi Serveur)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block">
+                    Envoie les conversions côté serveur (contournement bloqueurs iOS/AdBlock)
+                  </span>
+                </div>
+                <Toggle
+                  compact
+                  size="sm"
+                  ariaLabel="Activer Meta Conversions API"
+                  checked={Boolean(form.metaCapiEnabled)}
+                  onChange={(v) => setForm((p) => ({ ...p, metaCapiEnabled: v }))}
+                />
+              </div>
+              <Input
+                type="password"
+                label="Meta Conversions API Access Token (EAA...)"
+                placeholder="Collez votre jeton CAPI Meta Events Manager"
+                value={form.metaCapiAccessToken || ''}
+                onChange={(e) => setForm((p) => ({ ...p, metaCapiAccessToken: e.target.value }))}
+              />
+              <Input
+                label="Meta Test Event Code (Optionnel — ex: TEST12345)"
+                placeholder="Laisser vide en production"
+                value={form.metaTestEventCode || ''}
+                onChange={(e) => setForm((p) => ({ ...p, metaTestEventCode: e.target.value }))}
+              />
+            </div>
           </div>
 
           {/* 02- TikTok Pixel */}
@@ -758,7 +841,7 @@ export default function MarketingPixelsSeoPage() {
             />
             <Input
               label="Domaine Canonique (Optionnel)"
-              placeholder="https://royalfrontend.vercel.app"
+              placeholder="https://royalelectro.tn"
               value={form.canonicalBaseUrl}
               onChange={(e) => setForm((p) => ({ ...p, canonicalBaseUrl: e.target.value }))}
             />
@@ -790,7 +873,7 @@ export default function MarketingPixelsSeoPage() {
                 Aperçu Google Search (SERP)
               </div>
               <div className="text-xs text-emerald-700 font-mono truncate">
-                {form.canonicalBaseUrl || 'https://royalfrontend.vercel.app'}
+                {form.canonicalBaseUrl || 'https://royalelectro.tn'}
               </div>
               <div className="text-sm font-bold text-blue-700 truncate">
                 {form.seoTitle || 'Royal — Électro de Maison'}

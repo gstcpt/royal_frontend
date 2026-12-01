@@ -7,6 +7,9 @@ export interface MarketingPixelsConfig {
   metaPixelEnabled: boolean;
   metaPixelId: string;
   facebookDomainVerification: string;
+  metaCapiEnabled?: boolean;
+  metaCapiAccessToken?: string;
+  metaTestEventCode?: string;
   tiktokPixelEnabled: boolean;
   tiktokPixelId: string;
   ga4Enabled: boolean;
@@ -31,6 +34,9 @@ const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
   metaPixelEnabled: false,
   metaPixelId: '',
   facebookDomainVerification: '',
+  metaCapiEnabled: false,
+  metaCapiAccessToken: '',
+  metaTestEventCode: '',
   tiktokPixelEnabled: false,
   tiktokPixelId: '',
   ga4Enabled: false,
@@ -50,6 +56,88 @@ const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
   trackWishlist: true,
   trackViewContent: true,
 };
+
+function isValidMetaVerificationToken(raw?: string | null): boolean {
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  return !/^EAA[A-Za-z0-9]{12,}/i.test(s) && s.length <= 96;
+}
+
+function buildMarketingEventId(eventName: string, payload?: Record<string, any>): string {
+  if (payload?.eventId) return String(payload.eventId);
+  if (eventName === 'Purchase' && payload?.transaction_id) {
+    return `purchase_${String(payload.transaction_id).trim()}`;
+  }
+  return `royal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  window.__royalPixelsConfig = cfg;
+
+  if (cfg.metaPixelEnabled && cfg.metaPixelId.trim()) {
+    const id = cfg.metaPixelId.trim().replace(/'/g, '');
+    if (!document.getElementById('royal-meta-pixel-script')) {
+      const s = document.createElement('script');
+      s.id = 'royal-meta-pixel-script';
+      s.innerHTML = `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');`;
+      document.head.appendChild(s);
+    }
+    if (typeof window.fbq === 'function') {
+      window.fbq('init', id);
+    }
+  }
+
+  if (cfg.tiktokPixelEnabled && cfg.tiktokPixelId.trim()) {
+    const id = cfg.tiktokPixelId.trim().replace(/'/g, '');
+    if (!document.getElementById('royal-tiktok-pixel-script')) {
+      const s = document.createElement('script');
+      s.id = 'royal-tiktok-pixel-script';
+      s.innerHTML = `!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=i,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};var o=document.createElement("script");o.type="text/javascript",o.async=!0,o.src=i+"?sdkid="+e+"&lib="+t;var a=document.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${id}');}(window,document,'ttq');`;
+      document.head.appendChild(s);
+    } else if (window.ttq && typeof window.ttq.load === 'function') {
+      window.ttq.load(id);
+    }
+  }
+
+  if (cfg.ga4Enabled && cfg.ga4MeasurementId.trim()) {
+    const id = cfg.ga4MeasurementId.trim().replace(/'/g, '');
+    if (!document.getElementById('royal-ga4-lib')) {
+      const lib = document.createElement('script');
+      lib.id = 'royal-ga4-lib';
+      lib.async = true;
+      lib.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+      document.head.appendChild(lib);
+
+      const cfgScript = document.createElement('script');
+      cfgScript.id = 'royal-ga4-init';
+      cfgScript.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','${id}');`;
+      document.head.appendChild(cfgScript);
+    } else if (typeof window.gtag === 'function') {
+      window.gtag('config', id);
+    }
+  }
+
+  if (cfg.gtmEnabled && cfg.gtmContainerId.trim()) {
+    const id = cfg.gtmContainerId.trim().replace(/'/g, '');
+    if (!document.getElementById('royal-gtm-script')) {
+      const s = document.createElement('script');
+      s.id = 'royal-gtm-script';
+      s.innerHTML = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${id}');`;
+      document.head.appendChild(s);
+    }
+  }
+
+  if (cfg.snapPixelEnabled && cfg.snapPixelId.trim()) {
+    const id = cfg.snapPixelId.trim().replace(/'/g, '');
+    if (!document.getElementById('royal-snap-pixel-script')) {
+      const s = document.createElement('script');
+      s.id = 'royal-snap-pixel-script';
+      s.innerHTML = `(function(e,t,n){if(e.snaptr)return;var a=e.snaptr=function(){a.handleRequest?a.handleRequest.apply(a,arguments):a.queue.push(arguments)};a.queue=[];var s='script';var r=t.createElement(s);r.async=!0;r.src=n;var u=t.getElementsByTagName(s)[0];u.parentNode.insertBefore(r,u);})(window,document,'https://sc-static.net/scevent.min.js');window.snaptr('init','${id}');`;
+      document.head.appendChild(s);
+    }
+  }
+}
 
 declare global {
   interface Window {
@@ -134,16 +222,18 @@ export function trackMarketingEvent(
   payload?: Record<string, any>,
 ) {
   if (typeof window === 'undefined') return;
+  const eventId = buildMarketingEventId(eventName, payload);
+  const telemetryMeta = { ...(payload || {}), eventId };
 
   // Record internal PostgreSQL TrafficEvent metrics cleanly even without external pixels
   if (eventName === 'ViewContent') {
-    sendInternalTelemetry({ eventType: 'PRODUCT_VIEW', pagePath: window.location.pathname, metadata: payload });
+    sendInternalTelemetry({ eventType: 'PRODUCT_VIEW', pagePath: window.location.pathname, metadata: telemetryMeta });
   } else if (eventName === 'AddToCart') {
-    sendInternalTelemetry({ eventType: 'ADD_TO_CART', pagePath: window.location.pathname, metadata: payload });
+    sendInternalTelemetry({ eventType: 'ADD_TO_CART', pagePath: window.location.pathname, metadata: telemetryMeta });
   } else if (eventName === 'InitiateCheckout') {
-    sendInternalTelemetry({ eventType: 'BEGIN_CHECKOUT', pagePath: window.location.pathname, metadata: payload });
+    sendInternalTelemetry({ eventType: 'BEGIN_CHECKOUT', pagePath: window.location.pathname, metadata: telemetryMeta });
   } else if (eventName === 'Purchase') {
-    sendInternalTelemetry({ eventType: 'PURCHASE', pagePath: window.location.pathname, metadata: payload });
+    sendInternalTelemetry({ eventType: 'PURCHASE', pagePath: window.location.pathname, metadata: telemetryMeta });
   }
 
   const cfg = window.__royalPixelsConfig;
@@ -158,16 +248,21 @@ export function trackMarketingEvent(
   const value = payload?.value !== undefined ? Number(payload.value) : undefined;
 
   try {
-    // 1. Meta / Facebook Pixel
+    // 1. Meta / Facebook Pixel (with eventID for CAPI deduplication)
     if (cfg.metaPixelEnabled && cfg.metaPixelId && typeof window.fbq === 'function') {
       if (eventName === 'PageView') {
-        window.fbq('track', 'PageView');
+        window.fbq('track', 'PageView', {}, { eventID: eventId });
       } else {
-        window.fbq('track', eventName, {
-          ...(value !== undefined ? { value, currency } : {}),
-          ...(payload?.content_name ? { content_name: payload.content_name } : {}),
-          ...(payload?.content_ids ? { content_ids: payload.content_ids, content_type: 'product' } : {}),
-        });
+        window.fbq(
+          'track',
+          eventName,
+          {
+            ...(value !== undefined ? { value, currency } : {}),
+            ...(payload?.content_name ? { content_name: payload.content_name } : {}),
+            ...(payload?.content_ids ? { content_ids: payload.content_ids, content_type: 'product' } : {}),
+          },
+          { eventID: eventId },
+        );
       }
     }
 
@@ -238,6 +333,7 @@ export function MarketingPixelsTracker() {
   const searchParams = useSearchParams();
   const [cfg, setCfg] = useState<MarketingPixelsConfig>(DEFAULT_PIXELS_CONFIG);
   const initializedRef = useRef<string>('');
+  const lastPixelPageRef = useRef<string>('');
 
   const loadConfig = useCallback(async () => {
     try {
@@ -269,7 +365,9 @@ export function MarketingPixelsTracker() {
 
     // SEO verification meta tags & dynamic document SEO metadata on storefront routes
     if (cfg.googleSiteVerification) upsertMetaTag('google-site-verification', cfg.googleSiteVerification);
-    if (cfg.facebookDomainVerification) upsertMetaTag('facebook-domain-verification', cfg.facebookDomainVerification);
+    if (isValidMetaVerificationToken(cfg.facebookDomainVerification)) {
+      upsertMetaTag('facebook-domain-verification', cfg.facebookDomainVerification);
+    }
     if (cfg.seoKeywords) upsertMetaTag('keywords', cfg.seoKeywords);
     upsertMetaTag('robots', cfg.robotsIndex === false ? 'noindex, nofollow' : 'index, follow');
 
@@ -303,80 +401,28 @@ export function MarketingPixelsTracker() {
 
     if (initializedRef.current === sig) return;
     initializedRef.current = sig;
-
-    // Inject Meta Pixel
-    if (cfg.metaPixelEnabled && cfg.metaPixelId.trim()) {
-      const id = cfg.metaPixelId.trim();
-      if (!document.getElementById('royal-meta-pixel-script')) {
-        const s = document.createElement('script');
-        s.id = 'royal-meta-pixel-script';
-        s.innerHTML = `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');`;
-        document.head.appendChild(s);
-      }
-      if (typeof window.fbq === 'function') {
-        window.fbq('init', id);
-      }
-    }
-
-    // Inject TikTok Pixel
-    if (cfg.tiktokPixelEnabled && cfg.tiktokPixelId.trim()) {
-      const id = cfg.tiktokPixelId.trim();
-      if (!document.getElementById('royal-tiktok-pixel-script')) {
-        const s = document.createElement('script');
-        s.id = 'royal-tiktok-pixel-script';
-        s.innerHTML = `!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=i,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};var o=document.createElement("script");o.type="text/javascript",o.async=!0,o.src=i+"?sdkid="+e+"&lib="+t;var a=document.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('${id.replace(/'/g, '')}');}(window,document,'ttq');`;
-        document.head.appendChild(s);
-      } else if (window.ttq && typeof window.ttq.load === 'function') {
-        window.ttq.load(id);
-      }
-    }
-
-    // Inject GA4
-    if (cfg.ga4Enabled && cfg.ga4MeasurementId.trim()) {
-      const id = cfg.ga4MeasurementId.trim();
-      if (!document.getElementById('royal-ga4-lib')) {
-        const lib = document.createElement('script');
-        lib.id = 'royal-ga4-lib';
-        lib.async = true;
-        lib.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
-        document.head.appendChild(lib);
-
-        const cfgScript = document.createElement('script');
-        cfgScript.id = 'royal-ga4-init';
-        cfgScript.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','${id.replace(/'/g, '')}');`;
-        document.head.appendChild(cfgScript);
-      } else if (typeof window.gtag === 'function') {
-        window.gtag('config', id);
-      }
-    }
-
-    // Inject GTM
-    if (cfg.gtmEnabled && cfg.gtmContainerId.trim()) {
-      const id = cfg.gtmContainerId.trim();
-      if (!document.getElementById('royal-gtm-script')) {
-        const s = document.createElement('script');
-        s.id = 'royal-gtm-script';
-        s.innerHTML = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${id.replace(/'/g, '')}');`;
-        document.head.appendChild(s);
-      }
-    }
-
-    // Inject Snapchat Pixel
-    if (cfg.snapPixelEnabled && cfg.snapPixelId.trim()) {
-      const id = cfg.snapPixelId.trim();
-      if (!document.getElementById('royal-snap-pixel-script')) {
-        const s = document.createElement('script');
-        s.id = 'royal-snap-pixel-script';
-        s.innerHTML = `(function(e,t,n){if(e.snaptr)return;var a=e.snaptr=function(){a.handleRequest?a.handleRequest.apply(a,arguments):a.queue.push(arguments)};a.queue=[];var s='script';var r=t.createElement(s);r.async=!0;r.src=n;var u=t.getElementsByTagName(s)[0];u.parentNode.insertBefore(r,u);})(window,document,'https://sc-static.net/scevent.min.js');window.snaptr('init','${id.replace(/'/g, '')}');`;
-        document.head.appendChild(s);
-      }
-    }
+    ensureMarketingPixelsInitialized(cfg);
   }, [cfg, pathname]);
 
-  // Fire PageView & real first-party TrafficEvent + duration on storefront route navigations (exclude dashboard/account)
+  // Fire external pixel PageView once per (route + loaded pixel config) so initial hydration never drops PageView
   useEffect(() => {
     if (!pathname || pathname.startsWith('/dashboard') || pathname.startsWith('/account')) return;
+    const activeSig = [
+      cfg.metaPixelEnabled ? cfg.metaPixelId : '',
+      cfg.tiktokPixelEnabled ? cfg.tiktokPixelId : '',
+      cfg.ga4Enabled ? cfg.ga4MeasurementId : '',
+      cfg.snapPixelEnabled ? cfg.snapPixelId : '',
+    ].join('|');
+    if (!activeSig.replace(/\|/g, '')) return;
+    const key = `${pathname}?${searchParams?.toString() || ''}#${activeSig}`;
+    if (lastPixelPageRef.current === key) return;
+    lastPixelPageRef.current = key;
     trackMarketingEvent('PageView', { page_path: pathname });
+  }, [pathname, searchParams, cfg]);
+
+  // Record first-party PostgreSQL TrafficEvent + duration cleanly on route navigation
+  useEffect(() => {
+    if (!pathname || pathname.startsWith('/dashboard') || pathname.startsWith('/account')) return;
     const enteredAt = Date.now();
     sendInternalTelemetry({
       eventType: 'PAGE_VIEW',
@@ -392,7 +438,22 @@ export function MarketingPixelsTracker() {
         });
       }
     };
-  }, [pathname, searchParams, cfg.metaPixelEnabled, cfg.tiktokPixelEnabled, cfg.ga4Enabled, cfg.snapPixelEnabled]);
+  }, [pathname, searchParams]);
+
+  const safeMetaPixelId = cfg.metaPixelEnabled ? cfg.metaPixelId.trim() : '';
+  if (safeMetaPixelId && /^\d+$/.test(safeMetaPixelId)) {
+    return (
+      <noscript>
+        <img
+          height="1"
+          width="1"
+          style={{ display: 'none' }}
+          alt=""
+          src={`https://www.facebook.com/tr?id=${encodeURIComponent(safeMetaPixelId)}&ev=PageView&noscript=1`}
+        />
+      </noscript>
+    );
+  }
 
   return null;
 }

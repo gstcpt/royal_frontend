@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import * as React from 'react';
-import Link from 'next/link';
+import * as React from "react";
+import Link from "next/link";
 import {
   Building2,
   Plus,
@@ -43,7 +43,7 @@ import {
   Truck,
   ArrowUpRight,
   ShieldAlert,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   DataTable,
   ColumnDef,
@@ -59,11 +59,18 @@ import {
   Textarea,
   Toggle,
   StatusToggle,
-} from '@/components/ui';
-import { RelatedArticlesModal, ModalProductItem } from '@/components/dashboard/modal-articles-table';
-import { fetchApi, fetchAllPaginated } from '@/lib/api';
-import { Check as _WhCheck, CheckCircle2 as _WhActive, XCircle as _WhPause } from 'lucide-react';
-import { cn } from '@/lib/utils';
+} from "@/components/ui";
+import {
+  RelatedArticlesModal,
+  ModalProductItem,
+} from "@/components/dashboard/modal-articles-table";
+import { fetchApi, fetchAllPaginated } from "@/lib/api";
+import {
+  Check as _WhCheck,
+  CheckCircle2 as _WhActive,
+  XCircle as _WhPause,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 // ══════════════════════════════════════════════════════════════════════════════════
 // TYPES & DATA STRUCTURES: HIERARCHICAL STORAGE ARBORESCENCE
@@ -95,7 +102,7 @@ export interface TarmaNode {
   id: string;
   code: string; // ex: TARMA-A.1
   name: string; // ex: Tarma A.1 — Râtelier Mi-Lourd
-  equipmentType: 'RACK_HEAVY' | 'RACK_MEDIUM' | 'SHELVING' | 'PALLET_RACK';
+  equipmentType: "RACK_HEAVY" | "RACK_MEDIUM" | "SHELVING" | "PALLET_RACK";
   shelves: ShelfNode[];
 }
 
@@ -103,7 +110,7 @@ export interface AisleNode {
   id: string;
   code: string; // ex: ALLEE-A
   name: string; // ex: Allée A — Cuisson & Gros Matériel
-  zoneType: 'PALLET' | 'PARTS' | 'SECURED' | 'TRANSIT_DOCK';
+  zoneType: "PALLET" | "PARTS" | "SECURED" | "TRANSIT_DOCK";
   directArticles?: StorageArticle[];
   tarmas: TarmaNode[];
 }
@@ -112,7 +119,7 @@ export interface WarehouseItem {
   id: string;
   name: string;
   code: string;
-  type: 'CENTRAL_HUB' | 'SECONDARY' | 'STORE_RESERVE' | 'TRANSIT';
+  type: "CENTRAL_HUB" | "SECONDARY" | "STORE_RESERVE" | "TRANSIT";
   address: string | null;
   city: string;
   country: string;
@@ -143,19 +150,27 @@ export interface WarehouseItem {
 function getTarmaTotalPhysicalQty(t: TarmaNode): number {
   return t.shelves.reduce(
     (acc, s) => acc + s.articles.reduce((a2, art) => a2 + art.physicalQty, 0),
-    0
+    0,
   );
 }
 
 function getAisleTotalPhysicalQty(a: AisleNode): number {
-  const direct = a.directArticles?.reduce((acc, art) => acc + art.physicalQty, 0) || 0;
-  const fromTarmas = a.tarmas.reduce((acc, t) => acc + getTarmaTotalPhysicalQty(t), 0);
+  const direct =
+    a.directArticles?.reduce((acc, art) => acc + art.physicalQty, 0) || 0;
+  const fromTarmas = a.tarmas.reduce(
+    (acc, t) => acc + getTarmaTotalPhysicalQty(t),
+    0,
+  );
   return direct + fromTarmas;
 }
 
 function getWarehouseTotalPhysicalQty(w: WarehouseItem): number {
-  const direct = w.directArticles?.reduce((acc, a) => acc + a.physicalQty, 0) || 0;
-  const fromAisles = w.aisles.reduce((acc, a) => acc + getAisleTotalPhysicalQty(a), 0);
+  const direct =
+    w.directArticles?.reduce((acc, a) => acc + a.physicalQty, 0) || 0;
+  const fromAisles = w.aisles.reduce(
+    (acc, a) => acc + getAisleTotalPhysicalQty(a),
+    0,
+  );
   return direct + fromAisles;
 }
 
@@ -164,64 +179,84 @@ function getWarehouseTotalPhysicalQty(w: WarehouseItem): number {
 // ══════════════════════════════════════════════════════════════════════════════════
 
 const CITY_OPTIONS = [
-  { code: 'ALL', label: 'Toutes les villes' },
-  { code: 'Sousse', label: 'Sousse (Hub Logistique)' },
-  { code: 'Tunis', label: 'Tunis & Charguia' },
-  { code: 'La Marsa', label: 'La Marsa' },
+  { code: "ALL", label: "Toutes les villes" },
+  { code: "Sousse", label: "Sousse (Hub Logistique)" },
+  { code: "Tunis", label: "Tunis & Charguia" },
+  { code: "La Marsa", label: "La Marsa" },
 ];
 
 export default function WarehousesDashboardPage() {
   const [warehouses, setWarehouses] = React.useState<WarehouseItem[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
-  const [feedbackMessage, setFeedbackMessage] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedbackMessage, setFeedbackMessage] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = React.useState(false);
-  const [editingWarehouse, setEditingWarehouse] = React.useState<WarehouseItem | null>(null);
-  const [warehouseToDelete, setWarehouseToDelete] = React.useState<WarehouseItem | null>(null);
-  const [selectedWarehouseIds, setSelectedWarehouseIds] = React.useState<string[]>([]);
+  const [editingWarehouse, setEditingWarehouse] =
+    React.useState<WarehouseItem | null>(null);
+  const [warehouseToDelete, setWarehouseToDelete] =
+    React.useState<WarehouseItem | null>(null);
+  const [selectedWarehouseIds, setSelectedWarehouseIds] = React.useState<
+    string[]
+  >([]);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false);
   const [isBulkUpdating, setIsBulkUpdating] = React.useState(false);
-  const [inspectingWarehouse, setInspectingWarehouse] = React.useState<WarehouseItem | null>(null);
-  const [articlesModalWarehouse, setArticlesModalWarehouse] = React.useState<WarehouseItem | null>(null);
-  const [modalArticles, setModalArticles] = React.useState<ModalProductItem[]>([]);
+  const [inspectingWarehouse, setInspectingWarehouse] =
+    React.useState<WarehouseItem | null>(null);
+  const [articlesModalWarehouse, setArticlesModalWarehouse] =
+    React.useState<WarehouseItem | null>(null);
+  const [modalArticles, setModalArticles] = React.useState<ModalProductItem[]>(
+    [],
+  );
 
   // Tree interactive state
-  const [expandedNodes, setExpandedNodes] = React.useState<Record<string, boolean>>({
-    'wh-depot-sousse-01': true,
-    'aisle-sousse-a': true,
-    'tarma-sousse-a1': true,
+  const [expandedNodes, setExpandedNodes] = React.useState<
+    Record<string, boolean>
+  >({
+    "wh-depot-sousse-01": true,
+    "aisle-sousse-a": true,
+    "tarma-sousse-a1": true,
   });
-  const [treeSearchQuery, setTreeSearchQuery] = React.useState('');
+  const [treeSearchQuery, setTreeSearchQuery] = React.useState("");
 
   // Form State
-  const [formName, setFormName] = React.useState('');
-  const [formCode, setFormCode] = React.useState('');
-  const [formType, setFormType] = React.useState<'CENTRAL_HUB' | 'SECONDARY' | 'STORE_RESERVE' | 'TRANSIT'>('CENTRAL_HUB');
-  const [formCity, setFormCity] = React.useState('Sousse');
-  const [formAddress, setFormAddress] = React.useState('');
-  const [formPhone, setFormPhone] = React.useState('');
-  const [formEmail, setFormEmail] = React.useState('');
-  const [formManagerName, setFormManagerName] = React.useState('');
-  const [formSurfaceM2, setFormSurfaceM2] = React.useState('2000');
-  const [formMaxPallets, setFormMaxPallets] = React.useState('1000');
+  const [formName, setFormName] = React.useState("");
+  const [formCode, setFormCode] = React.useState("");
+  const [formType, setFormType] = React.useState<
+    "CENTRAL_HUB" | "SECONDARY" | "STORE_RESERVE" | "TRANSIT"
+  >("CENTRAL_HUB");
+  const [formCity, setFormCity] = React.useState("Sousse");
+  const [formAddress, setFormAddress] = React.useState("");
+  const [formPhone, setFormPhone] = React.useState("");
+  const [formEmail, setFormEmail] = React.useState("");
+  const [formManagerName, setFormManagerName] = React.useState("");
+  const [formSurfaceM2, setFormSurfaceM2] = React.useState("2000");
+  const [formMaxPallets, setFormMaxPallets] = React.useState("1000");
   const [formIsActive, setFormIsActive] = React.useState(true);
   const [formIsDefault, setFormIsDefault] = React.useState(false);
 
   // Toolbar Filters State
-  const [establishmentFilter, setEstablishmentFilter] = React.useState<'ALL' | 'DEPOTS' | 'SHOWROOMS'>('ALL');
-  const [filterCity, setFilterCity] = React.useState('ALL');
-  const [filterStatus, setFilterStatus] = React.useState('ALL');
-  const [filterType, setFilterType] = React.useState('ALL');
+  const [establishmentFilter, setEstablishmentFilter] = React.useState<
+    "ALL" | "DEPOTS" | "SHOWROOMS"
+  >("ALL");
+  const [filterCity, setFilterCity] = React.useState("ALL");
+  const [filterStatus, setFilterStatus] = React.useState("ALL");
+  const [filterType, setFilterType] = React.useState("ALL");
 
-  const showToast = (type: 'success' | 'error', text: string) => {
+  const showToast = (type: "success" | "error", text: string) => {
     setFeedbackMessage({ type, text });
     setTimeout(() => setFeedbackMessage(null), 3500);
   };
 
   const handleBulkWarehousePatch = async (
-    patch: { isActive?: boolean; type?: 'CENTRAL_HUB' | 'SECONDARY' | 'STORE_RESERVE' | 'TRANSIT' },
-    label: string
+    patch: {
+      isActive?: boolean;
+      type?: "CENTRAL_HUB" | "SECONDARY" | "STORE_RESERVE" | "TRANSIT";
+    },
+    label: string,
   ) => {
     if (selectedWarehouseIds.length === 0) return;
     setIsBulkUpdating(true);
@@ -229,18 +264,26 @@ export default function WarehousesDashboardPage() {
       await Promise.allSettled(
         selectedWarehouseIds.map((id) =>
           fetchApi(`/warehouses/${id}`, {
-            method: 'PATCH',
+            method: "PATCH",
             body: JSON.stringify(patch),
-          })
-        )
+          }),
+        ),
       );
       setWarehouses((prev) =>
-        prev.map((w) => (selectedWarehouseIds.includes(w.id) ? { ...w, ...patch } : w))
+        prev.map((w) =>
+          selectedWarehouseIds.includes(w.id) ? { ...w, ...patch } : w,
+        ),
       );
-      showToast('success', `${selectedWarehouseIds.length} établissement(s) ${label}.`);
+      showToast(
+        "success",
+        `${selectedWarehouseIds.length} établissement(s) ${label}.`,
+      );
       setSelectedWarehouseIds([]);
     } catch (err: any) {
-      showToast('error', err?.message || 'Erreur lors de la modification groupée.');
+      showToast(
+        "error",
+        err?.message || "Erreur lors de la modification groupée.",
+      );
     } finally {
       setIsBulkUpdating(false);
     }
@@ -250,21 +293,28 @@ export default function WarehousesDashboardPage() {
     if (selectedWarehouseIds.length === 0) return;
     setIsBulkUpdating(true);
     try {
-      const deletable = warehouses.filter((w) => selectedWarehouseIds.includes(w.id) && !w.isDefault);
+      const deletable = warehouses.filter(
+        (w) => selectedWarehouseIds.includes(w.id) && !w.isDefault,
+      );
       const skipped = selectedWarehouseIds.length - deletable.length;
       await Promise.allSettled(
-        deletable.map((w) => fetchApi(`/warehouses/${w.id}`, { method: 'DELETE' }))
+        deletable.map((w) =>
+          fetchApi(`/warehouses/${w.id}`, { method: "DELETE" }),
+        ),
       );
       const delSet = new Set(deletable.map((w) => w.id));
       setWarehouses((prev) => prev.filter((w) => !delSet.has(w.id)));
       setSelectedWarehouseIds([]);
       setIsBulkDeleteOpen(false);
       showToast(
-        'success',
-        `${deletable.length} établissement(s) supprimé(s)${skipped > 0 ? ` (${skipped} principal ignoré)` : ''}.`
+        "success",
+        `${deletable.length} établissement(s) supprimé(s)${skipped > 0 ? ` (${skipped} principal ignoré)` : ""}.`,
       );
     } catch (err: any) {
-      showToast('error', err?.message || 'Erreur lors de la suppression groupée.');
+      showToast(
+        "error",
+        err?.message || "Erreur lors de la suppression groupée.",
+      );
     } finally {
       setIsBulkUpdating(false);
     }
@@ -304,8 +354,10 @@ export default function WarehousesDashboardPage() {
     setIsLoading(true);
     try {
       const [whRes, rawStock] = await Promise.all([
-        fetchApi('/warehouses').catch(() => []),
-        fetchAllPaginated<any>('/inventory/stock', 200).then((r) => r.items).catch(() => []),
+        fetchApi("/warehouses").catch(() => []),
+        fetchAllPaginated<any>("/inventory/stock", 200)
+          .then((r) => r.items)
+          .catch(() => []),
       ]);
       const rawWh = Array.isArray(whRes) ? whRes : whRes?.data || [];
 
@@ -317,14 +369,19 @@ export default function WarehousesDashboardPage() {
           const prod = s.variant?.product;
           const art: StorageArticle = {
             id: s.id || s.variantId,
-            sku: s.variant?.sku || prod?.sku || 'SKU',
-            name: `${prod?.name || 'Article'}${s.variant?.name && s.variant.name !== 'Standard' ? ` (${s.variant.name})` : ''}`,
+            sku: s.variant?.sku || prod?.sku || "SKU",
+            name: `${prod?.name || "Article"}${s.variant?.name && s.variant.name !== "Standard" ? ` (${s.variant.name})` : ""}`,
             imageUrl: prod?.images?.[0]?.url || undefined,
-            sellingPrice: Number(s.variant?.sellingPrice || prod?.discountPrice || prod?.sellingPrice || 0),
+            sellingPrice: Number(
+              s.variant?.sellingPrice ||
+                prod?.discountPrice ||
+                prod?.sellingPrice ||
+                0,
+            ),
             physicalQty: Number(s.physicalQty || 0),
             reservedQty: Number(s.reservedQty || 0),
             reorderPoint: Number(s.reorderPoint || 10),
-            categoryName: prod?.category?.name || 'Catalogue Royal',
+            categoryName: prod?.category?.name || "Catalogue Royal",
           };
           if (!stockByWh.has(whId)) stockByWh.set(whId, []);
           stockByWh.get(whId)!.push(art);
@@ -335,31 +392,35 @@ export default function WarehousesDashboardPage() {
           const totalQty = whArts.reduce((sum, a) => sum + a.physicalQty, 0);
           const surface = Number(item.surfaceM2 || 0);
           const maxCap = Number(item.maxPallets || 0);
-          const used = maxCap > 0 ? Math.min(maxCap, Math.round(totalQty / 80)) : Math.round(totalQty / 80);
+          const used =
+            maxCap > 0
+              ? Math.min(maxCap, Math.round(totalQty / 80))
+              : Math.round(totalQty / 80);
           return {
             id: item.id,
             name: item.name,
             code: item.code,
-            type: item.isDefault ? 'CENTRAL_HUB' : 'STORE_RESERVE',
-            address: item.address || 'Adresse à compléter',
-            city: item.city || 'Tunis',
-            country: item.country || 'TN',
+            type: item.isDefault ? "CENTRAL_HUB" : "STORE_RESERVE",
+            address: item.address || "Adresse à compléter",
+            city: item.city || "Tunis",
+            country: item.country || "TN",
             phone: item.phone || null,
             email: item.email || null,
             managerName: item.manager
               ? `${item.manager.firstName} ${item.manager.lastName}`
-              : 'Gestionnaire Logistique',
+              : "Gestionnaire Logistique",
             surfaceM2: surface,
             maxPallets: maxCap,
             usedPallets: used,
-            occupancyPercent: maxCap > 0 ? Math.min(100, Math.round((used / maxCap) * 100)) : 0,
+            occupancyPercent:
+              maxCap > 0 ? Math.min(100, Math.round((used / maxCap) * 100)) : 0,
             isActive: item.isActive ?? true,
             isDefault: item.isDefault ?? false,
             directArticles: whArts,
             aisles: [],
             createdAt: item.createdAt || new Date().toISOString(),
             updatedAt: item.updatedAt || new Date().toISOString(),
-            createdBy: item.createdBy || 'SYSTEM',
+            createdBy: item.createdBy || "SYSTEM",
             isUpdated: item.isUpdated || false,
             isDeleted: item.isDeleted || false,
           };
@@ -380,29 +441,29 @@ export default function WarehousesDashboardPage() {
   }, [loadData]);
 
   // Open modals
-  const openNewModal = (presetType: 'DEPOT' | 'SHOWROOM' = 'DEPOT') => {
+  const openNewModal = (presetType: "DEPOT" | "SHOWROOM" = "DEPOT") => {
     setEditingWarehouse(null);
     const count = warehouses.length + 1;
-    if (presetType === 'SHOWROOM') {
-      setFormName('');
-      setFormCode(`SHR-FLR-${String(count).padStart(2, '0')}`);
-      setFormType('STORE_RESERVE');
-      setFormCity('Tunis');
-      setFormAddress('Avenue Habib Bourguiba');
-      setFormSurfaceM2('400');
-      setFormMaxPallets('150');
+    if (presetType === "SHOWROOM") {
+      setFormName("");
+      setFormCode(`SHR-FLR-${String(count).padStart(2, "0")}`);
+      setFormType("STORE_RESERVE");
+      setFormCity("Tunis");
+      setFormAddress("Avenue Habib Bourguiba");
+      setFormSurfaceM2("400");
+      setFormMaxPallets("150");
     } else {
-      setFormName('');
-      setFormCode(`DEP-FLR-${String(count).padStart(2, '0')}`);
-      setFormType('SECONDARY');
-      setFormCity('Sousse');
-      setFormAddress('');
-      setFormSurfaceM2('1500');
-      setFormMaxPallets('750');
+      setFormName("");
+      setFormCode(`DEP-FLR-${String(count).padStart(2, "0")}`);
+      setFormType("SECONDARY");
+      setFormCity("Sousse");
+      setFormAddress("");
+      setFormSurfaceM2("1500");
+      setFormMaxPallets("750");
     }
-    setFormPhone('');
-    setFormEmail('');
-    setFormManagerName('');
+    setFormPhone("");
+    setFormEmail("");
+    setFormManagerName("");
     setFormIsActive(true);
     setFormIsDefault(false);
     setIsModalOpen(true);
@@ -414,10 +475,10 @@ export default function WarehousesDashboardPage() {
     setFormCode(w.code);
     setFormType(w.type);
     setFormCity(w.city);
-    setFormAddress(w.address || '');
-    setFormPhone(w.phone || '');
-    setFormEmail(w.email || '');
-    setFormManagerName(w.managerName || '');
+    setFormAddress(w.address || "");
+    setFormPhone(w.phone || "");
+    setFormEmail(w.email || "");
+    setFormManagerName(w.managerName || "");
     setFormSurfaceM2(String(w.surfaceM2 || 1500));
     setFormMaxPallets(String(w.maxPallets || 800));
     setFormIsActive(w.isActive);
@@ -438,8 +499,8 @@ export default function WarehousesDashboardPage() {
           sku: art.sku,
           name: `${art.name} (Stock Direct Dépôt)`,
           sellingPrice: art.sellingPrice,
-          status: 'PUBLISHED',
-          primaryImage: art.imageUrl || '/images/products/placeholder.jpg',
+          status: "PUBLISHED",
+          primaryImage: art.imageUrl || "/images/products/placeholder.jpg",
           category: art.categoryName ? { name: art.categoryName } : undefined,
         });
       });
@@ -454,8 +515,8 @@ export default function WarehousesDashboardPage() {
             sku: art.sku,
             name: `${art.name} (${a.code})`,
             sellingPrice: art.sellingPrice,
-            status: 'PUBLISHED',
-            primaryImage: art.imageUrl || '/images/products/placeholder.jpg',
+            status: "PUBLISHED",
+            primaryImage: art.imageUrl || "/images/products/placeholder.jpg",
             category: art.categoryName ? { name: art.categoryName } : undefined,
           });
         });
@@ -468,9 +529,11 @@ export default function WarehousesDashboardPage() {
               sku: art.sku,
               name: art.name,
               sellingPrice: art.sellingPrice,
-              status: 'PUBLISHED',
-              primaryImage: art.imageUrl || '/images/products/placeholder.jpg',
-              category: art.categoryName ? { name: art.categoryName } : undefined,
+              status: "PUBLISHED",
+              primaryImage: art.imageUrl || "/images/products/placeholder.jpg",
+              category: art.categoryName
+                ? { name: art.categoryName }
+                : undefined,
             });
           });
         });
@@ -483,7 +546,7 @@ export default function WarehousesDashboardPage() {
   const handleSaveWarehouse = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!formName.trim() || !formCode.trim()) {
-      showToast('error', 'Le nom et le code de l’entrepôt sont obligatoires.');
+      showToast("error", "Le nom et le code de l’entrepôt sont obligatoires.");
       return;
     }
 
@@ -501,7 +564,7 @@ export default function WarehousesDashboardPage() {
     try {
       if (editingWarehouse) {
         await fetchApi(`/warehouses/${editingWarehouse.id}`, {
-          method: 'PATCH',
+          method: "PATCH",
           body: JSON.stringify(payload),
         });
 
@@ -518,17 +581,22 @@ export default function WarehousesDashboardPage() {
                   updatedAt: new Date().toISOString(),
                   isUpdated: true,
                 }
-              : w
-          )
+              : w,
+          ),
         );
-        showToast('success', `Entrepôt "${payload.name}" mis à jour avec succès.`);
+        showToast(
+          "success",
+          `Entrepôt "${payload.name}" mis à jour avec succès.`,
+        );
       } else {
-        const created = await fetchApi('/warehouses', {
-          method: 'POST',
+        const created = await fetchApi("/warehouses", {
+          method: "POST",
           body: JSON.stringify(payload),
         });
         if (!created?.id) {
-          throw new Error('Réponse serveur invalide lors de la création de l’entrepôt.');
+          throw new Error(
+            "Réponse serveur invalide lors de la création de l’entrepôt.",
+          );
         }
 
         const newWh: WarehouseItem = {
@@ -536,25 +604,35 @@ export default function WarehousesDashboardPage() {
           ...payload,
           ...created,
           type: formType,
-          country: created.country || 'TN',
-          managerName: formManagerName || 'Responsable Logistique',
-          surfaceM2: Number(created.surfaceM2 ?? (parseInt(formSurfaceM2, 10) || 0)),
-          maxPallets: Number(created.maxPallets ?? (parseInt(formMaxPallets, 10) || 0)),
+          country: created.country || "TN",
+          managerName: formManagerName || "Responsable Logistique",
+          surfaceM2: Number(
+            created.surfaceM2 ?? (parseInt(formSurfaceM2, 10) || 0),
+          ),
+          maxPallets: Number(
+            created.maxPallets ?? (parseInt(formMaxPallets, 10) || 0),
+          ),
           usedPallets: 0,
           occupancyPercent: 0,
           aisles: [],
           createdAt: created.createdAt || new Date().toISOString(),
           updatedAt: created.updatedAt || new Date().toISOString(),
-          createdBy: created.createdBy || 'SYSTEM',
+          createdBy: created.createdBy || "SYSTEM",
           isUpdated: false,
           isDeleted: false,
         };
         setWarehouses((prev) => [newWh, ...prev]);
-        showToast('success', `Nouvel entrepôt "${payload.name}" créé avec succès.`);
+        showToast(
+          "success",
+          `Nouvel entrepôt "${payload.name}" créé avec succès.`,
+        );
       }
       setIsModalOpen(false);
     } catch (err: any) {
-      showToast('error', err?.message || 'Erreur lors de l’enregistrement de l’entrepôt.');
+      showToast(
+        "error",
+        err?.message || "Erreur lors de l’enregistrement de l’entrepôt.",
+      );
     }
   };
 
@@ -562,24 +640,31 @@ export default function WarehousesDashboardPage() {
   const handleToggleActive = async (w: WarehouseItem) => {
     const nextState = !w.isActive;
     setWarehouses((prev) =>
-      prev.map((item) => (item.id === w.id ? { ...item, isActive: nextState } : item))
+      prev.map((item) =>
+        item.id === w.id ? { ...item, isActive: nextState } : item,
+      ),
     );
 
     try {
       await fetchApi(`/warehouses/${w.id}`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify({ isActive: nextState }),
       });
 
       showToast(
-        'success',
-        `L’entrepôt "${w.name}" est désormais ${nextState ? 'actif' : 'suspendu'}.`
+        "success",
+        `L’entrepôt "${w.name}" est désormais ${nextState ? "actif" : "suspendu"}.`,
       );
     } catch (err: any) {
       setWarehouses((prev) =>
-        prev.map((item) => (item.id === w.id ? { ...item, isActive: w.isActive } : item))
+        prev.map((item) =>
+          item.id === w.id ? { ...item, isActive: w.isActive } : item,
+        ),
       );
-      showToast('error', err?.message || 'Erreur lors de la mise à jour du statut.');
+      showToast(
+        "error",
+        err?.message || "Erreur lors de la mise à jour du statut.",
+      );
     }
   };
 
@@ -588,20 +673,25 @@ export default function WarehousesDashboardPage() {
     if (!warehouseToDelete) return;
 
     if (warehouseToDelete.isDefault) {
-      showToast('error', 'Impossible de supprimer le Dépôt principal par défaut.');
+      showToast(
+        "error",
+        "Impossible de supprimer le Dépôt principal par défaut.",
+      );
       setWarehouseToDelete(null);
       return;
     }
 
     try {
       await fetchApi(`/warehouses/${warehouseToDelete.id}`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
 
-      setWarehouses((prev) => prev.filter((w) => w.id !== warehouseToDelete.id));
-      showToast('success', `Entrepôt "${warehouseToDelete.name}" supprimé.`);
+      setWarehouses((prev) =>
+        prev.filter((w) => w.id !== warehouseToDelete.id),
+      );
+      showToast("success", `Entrepôt "${warehouseToDelete.name}" supprimé.`);
     } catch (err: any) {
-      showToast('error', err?.message || 'Erreur lors de la suppression.');
+      showToast("error", err?.message || "Erreur lors de la suppression.");
     } finally {
       setWarehouseToDelete(null);
     }
@@ -610,49 +700,56 @@ export default function WarehousesDashboardPage() {
   // Filtered warehouses
   const filteredWarehouses = React.useMemo(() => {
     return warehouses.filter((w) => {
-      if (establishmentFilter === 'DEPOTS' && w.type === 'STORE_RESERVE') return false;
-      if (establishmentFilter === 'SHOWROOMS' && w.type !== 'STORE_RESERVE') return false;
-      if (filterCity !== 'ALL' && w.city !== filterCity) return false;
-      if (filterStatus === 'ACTIVE' && !w.isActive) return false;
-      if (filterStatus === 'INACTIVE' && w.isActive) return false;
-      if (filterType !== 'ALL' && w.type !== filterType) return false;
+      if (establishmentFilter === "DEPOTS" && w.type === "STORE_RESERVE")
+        return false;
+      if (establishmentFilter === "SHOWROOMS" && w.type !== "STORE_RESERVE")
+        return false;
+      if (filterCity !== "ALL" && w.city !== filterCity) return false;
+      if (filterStatus === "ACTIVE" && !w.isActive) return false;
+      if (filterStatus === "INACTIVE" && w.isActive) return false;
+      if (filterType !== "ALL" && w.type !== filterType) return false;
       return true;
     });
   }, [warehouses, establishmentFilter, filterCity, filterStatus, filterType]);
 
   // Aggregate KPIs
   const totalWarehouses = warehouses.length;
-  const depotsCount = warehouses.filter((w) => w.type !== 'STORE_RESERVE').length;
-  const showroomsCount = warehouses.filter((w) => w.type === 'STORE_RESERVE').length;
+  const depotsCount = warehouses.filter(
+    (w) => w.type !== "STORE_RESERVE",
+  ).length;
+  const showroomsCount = warehouses.filter(
+    (w) => w.type === "STORE_RESERVE",
+  ).length;
   const activeWarehouses = warehouses.filter((w) => w.isActive).length;
   const totalAisles = warehouses.reduce((acc, w) => acc + w.aisles.length, 0);
   const totalTarmas = warehouses.reduce(
     (acc, w) => acc + w.aisles.reduce((a2, a) => a2 + a.tarmas.length, 0),
-    0
+    0,
   );
   const totalShelves = warehouses.reduce(
     (acc, w) =>
       acc +
       w.aisles.reduce(
         (a2, a) => a2 + a.tarmas.reduce((t2, t) => t2 + t.shelves.length, 0),
-        0
+        0,
       ),
-    0
+    0,
   );
   const avgOccupancy = (
-    warehouses.reduce((acc, w) => acc + (w.occupancyPercent || 0), 0) / (warehouses.length || 1)
+    warehouses.reduce((acc, w) => acc + (w.occupancyPercent || 0), 0) /
+    (warehouses.length || 1)
   ).toFixed(1);
 
   // Table Columns Definition (Code folded cleanly under Name to prevent horizontal scroll)
   const columns: ColumnDef<WarehouseItem>[] = [
     {
-      key: 'name',
-      header: 'Établissement & Code',
+      key: "name",
+      header: "Établissement & Code",
       sortable: true,
       render: (item) => (
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-1.5 font-bold text-neutral-950 text-xs flex-wrap">
-            {item.type === 'STORE_RESERVE' ? (
+            {item.type === "STORE_RESERVE" ? (
               <Store className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             ) : (
               <Warehouse className="w-3.5 h-3.5 text-neutral-600 shrink-0" />
@@ -670,7 +767,7 @@ export default function WarehousesDashboardPage() {
             <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-800 border border-neutral-200">
               {item.code}
             </span>
-            <span>• {item.managerName || 'Non assigné'}</span>
+            <span>• {item.managerName || "Non assigné"}</span>
             {item.surfaceM2 && (
               <span className="text-[10px] text-neutral-400 font-mono">
                 • {item.surfaceM2.toLocaleString()} m²
@@ -682,35 +779,42 @@ export default function WarehousesDashboardPage() {
       printRender: (item) => `${item.code} - ${item.name}`,
     },
     {
-      key: 'city',
-      header: 'Ville & Localisation',
+      key: "city",
+      header: "Ville & Localisation",
       sortable: true,
-      className: 'whitespace-nowrap',
+      className: "whitespace-nowrap",
       render: (item) => (
         <div className="space-y-0.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-800">
             <MapPin className="w-3.5 h-3.5 text-neutral-400" />
             <span>{item.city}</span>
           </div>
-          <div className="text-[11px] text-neutral-400 truncate max-w-[220px]" title={item.address || ''}>
-            {item.address || 'Adresse principale'}
+          <div
+            className="text-[11px] text-neutral-400 truncate max-w-[220px]"
+            title={item.address || ""}
+          >
+            {item.address || "Adresse principale"}
           </div>
         </div>
       ),
-      printRender: (item) => `${item.city} (${item.address || ''})`,
+      printRender: (item) => `${item.city} (${item.address || ""})`,
     },
     {
-      key: 'arborescence',
-      header: 'Arborescence Physique',
+      key: "arborescence",
+      header: "Arborescence Physique",
       sortable: true,
       sortValue: (item) => item.aisles.length,
-      className: 'text-center whitespace-nowrap',
+      className: "text-center whitespace-nowrap",
       render: (item) => {
         const aislesCount = item.aisles.length;
-        const tarmasCount = item.aisles.reduce((acc, a) => acc + a.tarmas.length, 0);
+        const tarmasCount = item.aisles.reduce(
+          (acc, a) => acc + a.tarmas.length,
+          0,
+        );
         const shelvesCount = item.aisles.reduce(
-          (acc, a) => acc + a.tarmas.reduce((t2, t) => t2 + t.shelves.length, 0),
-          0
+          (acc, a) =>
+            acc + a.tarmas.reduce((t2, t) => t2 + t.shelves.length, 0),
+          0,
         );
         return (
           <button
@@ -721,7 +825,8 @@ export default function WarehousesDashboardPage() {
           >
             <FolderTree className="w-3 h-3 text-amber-600" />
             <span>
-              {aislesCount} Allées • {tarmasCount} Tarmas • {shelvesCount} Étagères
+              {aislesCount} Allées • {tarmasCount} Tarmas • {shelvesCount}{" "}
+              Étagères
             </span>
           </button>
         );
@@ -729,21 +834,23 @@ export default function WarehousesDashboardPage() {
       printRender: (item) => `${item.aisles.length} allées`,
     },
     {
-      key: 'occupancy',
-      header: 'Taux Remplissage',
+      key: "occupancy",
+      header: "Taux Remplissage",
       sortable: true,
       sortValue: (item) => item.occupancyPercent || 0,
-      className: 'text-center whitespace-nowrap',
+      className: "text-center whitespace-nowrap",
       render: (item) => {
         const pct = item.occupancyPercent || 0;
         return (
           <div className="inline-flex flex-col items-center gap-1 min-w-[90px]">
             <span
               className={cn(
-                'px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider',
-                pct < 50 && 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                pct >= 50 && pct < 85 && 'bg-amber-50 text-amber-800 border-amber-200',
-                pct >= 85 && 'bg-rose-50 text-rose-800 border-rose-200'
+                "px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider",
+                pct < 50 && "bg-emerald-50 text-emerald-800 border-emerald-200",
+                pct >= 50 &&
+                  pct < 85 &&
+                  "bg-amber-50 text-amber-800 border-amber-200",
+                pct >= 85 && "bg-rose-50 text-rose-800 border-rose-200",
               )}
             >
               {pct}%
@@ -751,10 +858,10 @@ export default function WarehousesDashboardPage() {
             <div className="w-16 h-1.5 bg-neutral-100 rounded-full overflow-hidden border border-neutral-200">
               <div
                 className={cn(
-                  'h-full rounded-full transition-all duration-300',
-                  pct < 50 && 'bg-emerald-500',
-                  pct >= 50 && pct < 85 && 'bg-amber-500',
-                  pct >= 85 && 'bg-rose-500'
+                  "h-full rounded-full transition-all duration-300",
+                  pct < 50 && "bg-emerald-500",
+                  pct >= 50 && pct < 85 && "bg-amber-500",
+                  pct >= 85 && "bg-rose-500",
                 )}
                 style={{ width: `${Math.min(pct, 100)}%` }}
               />
@@ -765,18 +872,18 @@ export default function WarehousesDashboardPage() {
       printRender: (item) => `${item.occupancyPercent || 0}%`,
     },
     {
-      key: 'status',
-      header: 'Statut Opérationnel',
+      key: "status",
+      header: "Statut Opérationnel",
       sortable: true,
       sortValue: (item) => (item.isActive ? 1 : 0),
-      className: 'text-center whitespace-nowrap',
+      className: "text-center whitespace-nowrap",
       render: (item) => (
         <span
           className={cn(
-            'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border uppercase tracking-wider',
+            "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border uppercase tracking-wider",
             item.isActive
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+              : "bg-neutral-100 text-neutral-600 border-neutral-200",
           )}
         >
           {item.isActive ? (
@@ -792,26 +899,27 @@ export default function WarehousesDashboardPage() {
           )}
         </span>
       ),
-      printRender: (item) => (item.isActive ? 'Opérationnel' : 'Suspendu'),
+      printRender: (item) => (item.isActive ? "Opérationnel" : "Suspendu"),
     },
     {
-      key: 'createdAt',
-      header: 'Date Création',
+      key: "createdAt",
+      header: "Date Création",
       sortable: true,
       sortValue: (item) => new Date(item.createdAt).getTime(),
-      className: 'whitespace-nowrap text-neutral-500 font-mono text-[11px]',
+      className: "whitespace-nowrap text-neutral-500 font-mono text-[11px]",
       render: (item) =>
-        new Date(item.createdAt).toLocaleDateString('fr-FR', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
+        new Date(item.createdAt).toLocaleDateString("fr-FR", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
         }),
-      printRender: (item) => new Date(item.createdAt).toLocaleDateString('fr-FR'),
+      printRender: (item) =>
+        new Date(item.createdAt).toLocaleDateString("fr-FR"),
     },
     {
-      key: 'actions',
-      header: 'Actions',
-      className: 'text-right whitespace-nowrap no-print',
+      key: "actions",
+      header: "Actions",
+      className: "text-right whitespace-nowrap no-print",
       render: (item) => (
         <div className="flex items-center justify-end gap-1.5">
           {/* 1. View / Inspect Arborescence Modal */}
@@ -829,12 +937,14 @@ export default function WarehousesDashboardPage() {
             type="button"
             onClick={() => handleToggleActive(item)}
             className={cn(
-              'p-1.5 rounded-lg border transition shadow-2xs cursor-pointer',
+              "p-1.5 rounded-lg border transition shadow-2xs cursor-pointer",
               item.isActive
-                ? 'border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100'
-                : 'border-neutral-200 bg-neutral-100 text-neutral-400 hover:bg-neutral-200'
+                ? "border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100"
+                : "border-neutral-200 bg-neutral-100 text-neutral-400 hover:bg-neutral-200",
             )}
-            title={item.isActive ? 'Désactiver l’entrepôt' : 'Activer l’entrepôt'}
+            title={
+              item.isActive ? "Désactiver l’entrepôt" : "Activer l’entrepôt"
+            }
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
           </button>
@@ -862,7 +972,7 @@ export default function WarehousesDashboardPage() {
           )}
         </div>
       ),
-      printRender: () => '',
+      printRender: () => "",
     },
   ];
 
@@ -871,8 +981,8 @@ export default function WarehousesDashboardPage() {
       {/* Toast Feedback Notification */}
       <Toast
         isOpen={!!feedbackMessage}
-        message={feedbackMessage?.text || ''}
-        type={feedbackMessage?.type === 'error' ? 'error' : 'success'}
+        message={feedbackMessage?.text || ""}
+        type={feedbackMessage?.type === "error" ? "error" : "success"}
         onClose={() => setFeedbackMessage(null)}
       />
 
@@ -888,21 +998,26 @@ export default function WarehousesDashboardPage() {
             </span>
           </div>
           <p className="text-xs text-neutral-500 mt-1 max-w-2xl leading-relaxed">
-            Cartographie physique des dépôts de transit, entrepôts régionaux et réserves des boutiques/showrooms Royal avec gestion des râteliers Tarma et allées.
+            Cartographie physique des dépôts de transit, entrepôts régionaux et
+            réserves des boutiques/showrooms Royal avec gestion des râteliers
+            Tarma et allées.
           </p>
           <Breadcrumb
             className="mt-2 text-xs"
             items={[
-              { label: 'Dashboard', href: '/dashboard' },
-              { label: 'Approvisionnement & Stock', href: '/dashboard/suppliers' },
-              { label: 'Entrepôts & Showrooms', href: '/dashboard/warehouses' },
+              { label: "Dashboard", href: "/dashboard" },
+              {
+                label: "Approvisionnement & Stock",
+                href: "/dashboard/suppliers",
+              },
+              { label: "Entrepôts & Showrooms", href: "/dashboard/warehouses" },
             ]}
           />
         </div>
 
         <div className="flex items-center gap-2.5">
           <Button
-            onClick={() => openNewModal('DEPOT')}
+            onClick={() => openNewModal("DEPOT")}
             variant="outline"
             leftIcon={<Warehouse className="w-3.5 h-3.5 text-neutral-600" />}
             className="text-xs py-2 px-3.5 shadow-2xs bg-white text-neutral-800 hover:bg-neutral-50"
@@ -910,7 +1025,7 @@ export default function WarehousesDashboardPage() {
             Nouveau Dépôt
           </Button>
           <Button
-            onClick={() => openNewModal('SHOWROOM')}
+            onClick={() => openNewModal("SHOWROOM")}
             variant="gold"
             leftIcon={<Plus className="w-4 h-4" />}
             className="text-xs py-2 px-4 shadow-sm"
@@ -930,7 +1045,9 @@ export default function WarehousesDashboardPage() {
             <span className="text-2xl font-black text-neutral-950 mt-1 block">
               {totalWarehouses}
             </span>
-            <span className="text-[11px] text-neutral-400 mt-0.5 block">Dépôts & Showrooms</span>
+            <span className="text-[11px] text-neutral-400 mt-0.5 block">
+              Dépôts & Showrooms
+            </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-neutral-100 flex items-center justify-center text-neutral-800">
             <Building2 className="w-5 h-5" />
@@ -945,7 +1062,9 @@ export default function WarehousesDashboardPage() {
             <span className="text-2xl font-black text-blue-600 mt-1 block">
               {depotsCount}
             </span>
-            <span className="text-[11px] text-neutral-400 mt-0.5 block">Hubs & Entrepôts</span>
+            <span className="text-[11px] text-neutral-400 mt-0.5 block">
+              Hubs & Entrepôts
+            </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
             <Warehouse className="w-5 h-5" />
@@ -960,7 +1079,9 @@ export default function WarehousesDashboardPage() {
             <span className="text-2xl font-black text-amber-600 mt-1 block">
               {showroomsCount}
             </span>
-            <span className="text-[11px] text-neutral-400 mt-0.5 block">Points de vente physiques</span>
+            <span className="text-[11px] text-neutral-400 mt-0.5 block">
+              Points de vente physiques
+            </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
             <Store className="w-5 h-5" />
@@ -975,7 +1096,9 @@ export default function WarehousesDashboardPage() {
             <span className="text-2xl font-black text-purple-600 mt-1 block">
               {totalAisles} / {totalTarmas}
             </span>
-            <span className="text-[11px] text-neutral-400 mt-0.5 block">Équipements & Râteliers</span>
+            <span className="text-[11px] text-neutral-400 mt-0.5 block">
+              Équipements & Râteliers
+            </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
             <Boxes className="w-5 h-5" />
@@ -990,7 +1113,9 @@ export default function WarehousesDashboardPage() {
             <span className="text-2xl font-black text-emerald-600 mt-1 block">
               {avgOccupancy}%
             </span>
-            <span className="text-[11px] text-neutral-400 mt-0.5 block">Capacité globale exploitée</span>
+            <span className="text-[11px] text-neutral-400 mt-0.5 block">
+              Capacité globale exploitée
+            </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
             <Sliders className="w-5 h-5" />
@@ -1002,12 +1127,12 @@ export default function WarehousesDashboardPage() {
       <div className="flex items-center gap-2 border-b border-neutral-200 pb-2 no-print overflow-x-auto">
         <button
           type="button"
-          onClick={() => setEstablishmentFilter('ALL')}
+          onClick={() => setEstablishmentFilter("ALL")}
           className={cn(
-            'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer',
-            establishmentFilter === 'ALL'
-              ? 'bg-[var(--royal-primary)] text-[var(--royal-primary-text)] shadow-2xs'
-              : 'text-neutral-600 hover:bg-neutral-100'
+            "px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer",
+            establishmentFilter === "ALL"
+              ? "bg-[var(--royal-primary)] text-[var(--royal-primary-text)] shadow-2xs"
+              : "text-neutral-600 hover:bg-neutral-100",
           )}
         >
           <span>Tous les Établissements</span>
@@ -1018,12 +1143,12 @@ export default function WarehousesDashboardPage() {
 
         <button
           type="button"
-          onClick={() => setEstablishmentFilter('DEPOTS')}
+          onClick={() => setEstablishmentFilter("DEPOTS")}
           className={cn(
-            'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer',
-            establishmentFilter === 'DEPOTS'
-              ? 'bg-neutral-800 text-white shadow-2xs'
-              : 'text-neutral-600 hover:bg-neutral-100'
+            "px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer",
+            establishmentFilter === "DEPOTS"
+              ? "bg-neutral-800 text-white shadow-2xs"
+              : "text-neutral-600 hover:bg-neutral-100",
           )}
         >
           <Warehouse className="w-3.5 h-3.5 text-amber-500" />
@@ -1035,12 +1160,12 @@ export default function WarehousesDashboardPage() {
 
         <button
           type="button"
-          onClick={() => setEstablishmentFilter('SHOWROOMS')}
+          onClick={() => setEstablishmentFilter("SHOWROOMS")}
           className={cn(
-            'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer',
-            establishmentFilter === 'SHOWROOMS'
-              ? 'bg-amber-600 text-white shadow-2xs'
-              : 'text-neutral-600 hover:bg-neutral-100'
+            "px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer",
+            establishmentFilter === "SHOWROOMS"
+              ? "bg-amber-600 text-white shadow-2xs"
+              : "text-neutral-600 hover:bg-neutral-100",
           )}
         >
           <Store className="w-3.5 h-3.5" />
@@ -1065,7 +1190,9 @@ export default function WarehousesDashboardPage() {
             <button
               type="button"
               disabled={isBulkUpdating}
-              onClick={() => handleBulkWarehousePatch({ isActive: true }, 'activé(s)')}
+              onClick={() =>
+                handleBulkWarehousePatch({ isActive: true }, "activé(s)")
+              }
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
             >
               <_WhActive className="w-3.5 h-3.5" />
@@ -1074,7 +1201,9 @@ export default function WarehousesDashboardPage() {
             <button
               type="button"
               disabled={isBulkUpdating}
-              onClick={() => handleBulkWarehousePatch({ isActive: false }, 'suspendu(s)')}
+              onClick={() =>
+                handleBulkWarehousePatch({ isActive: false }, "suspendu(s)")
+              }
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
             >
               <_WhPause className="w-3.5 h-3.5" />
@@ -1084,8 +1213,13 @@ export default function WarehousesDashboardPage() {
               value=""
               disabled={isBulkUpdating}
               onChange={(e) => {
-                const t = e.target.value as 'CENTRAL_HUB' | 'SECONDARY' | 'STORE_RESERVE' | 'TRANSIT';
-                if (t) handleBulkWarehousePatch({ type: t }, 'changé(s) de type');
+                const t = e.target.value as
+                  | "CENTRAL_HUB"
+                  | "SECONDARY"
+                  | "STORE_RESERVE"
+                  | "TRANSIT";
+                if (t)
+                  handleBulkWarehousePatch({ type: t }, "changé(s) de type");
               }}
               aria-label="Changer le type d’établissement"
               className="h-7 px-2 rounded-lg border border-[#E6E1D6] bg-white text-[11px] font-semibold text-neutral-700"
@@ -1099,49 +1233,60 @@ export default function WarehousesDashboardPage() {
           </>
         )}
         searchPlaceholder="Rechercher par nom, code, ville, responsable ou adresse..."
-        searchKeys={['name', 'code', 'city', 'address', 'managerName']}
-        supportedModes={['table', 'list', 'matrix', 'tree']}
+        searchKeys={["name", "code", "city", "address", "managerName"]}
+        supportedModes={["table", "list", "matrix", "tree"]}
         defaultMode="table"
         exportFileName="entrepots_arborescence_royal"
         customFilters={[
           {
-            key: 'city',
-            label: 'Ville',
+            key: "city",
+            label: "Ville",
             value: filterCity,
             onChange: setFilterCity,
-            allLabel: 'Toutes les villes',
-            options: CITY_OPTIONS.map((c) => ({ value: c.code, label: c.label })),
+            allLabel: "Toutes les villes",
+            options: CITY_OPTIONS.map((c) => ({
+              value: c.code,
+              label: c.label,
+            })),
           },
           {
-            key: 'type',
-            label: 'Type',
+            key: "type",
+            label: "Type",
             value: filterType,
             onChange: setFilterType,
-            allLabel: 'Tous les types',
+            allLabel: "Tous les types",
             options: [
-              { value: 'CENTRAL_HUB', label: 'Hubs Principaux' },
-              { value: 'SECONDARY', label: 'Entrepôts Secondaires' },
-              { value: 'STORE_RESERVE', label: 'Réserves Boutiques' },
+              { value: "CENTRAL_HUB", label: "Hubs Principaux" },
+              { value: "SECONDARY", label: "Entrepôts Secondaires" },
+              { value: "STORE_RESERVE", label: "Réserves Boutiques" },
             ],
           },
           {
-            key: 'status',
-            label: 'Statut',
+            key: "status",
+            label: "Statut",
             value: filterStatus,
             onChange: setFilterStatus,
-            allLabel: 'Tous statuts',
+            allLabel: "Tous statuts",
             options: [
-              { value: 'ACTIVE', label: 'Opérationnels' },
-              { value: 'INACTIVE', label: 'Suspendus' },
+              { value: "ACTIVE", label: "Opérationnels" },
+              { value: "INACTIVE", label: "Suspendus" },
             ],
           },
         ]}
         /* Mode Liste */
-        renderListItem={(item, isSelected, onSelect, isChecked, onToggleCheck) => (
+        renderListItem={(
+          item,
+          isSelected,
+          onSelect,
+          isChecked,
+          onToggleCheck,
+        ) => (
           <div
             onClick={onSelect}
             className={`p-4 bg-white rounded-2xl border shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:border-amber-300 transition ${
-              isChecked ? 'border-[#C59B27] ring-2 ring-[#C59B27]/20 bg-[#FBF9F4]/30' : 'border-neutral-200/80'
+              isChecked
+                ? "border-[#C59B27] ring-2 ring-[#C59B27]/20 bg-[#FBF9F4]/30"
+                : "border-neutral-200/80"
             }`}
           >
             <div className="flex items-start gap-3 min-w-0 w-full md:w-auto">
@@ -1154,8 +1299,8 @@ export default function WarehousesDashboardPage() {
                 aria-label={`Sélectionner ${item.name}`}
                 className={`mt-1 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition cursor-pointer ${
                   isChecked
-                    ? 'bg-[#C59B27] border-[#C59B27] text-white'
-                    : 'border-neutral-300 bg-white hover:border-[#C59B27]'
+                    ? "bg-[#C59B27] border-[#C59B27] text-white"
+                    : "border-neutral-300 bg-white hover:border-[#C59B27]"
                 }`}
               >
                 {isChecked && <_WhCheck className="w-3 h-3" />}
@@ -1168,7 +1313,9 @@ export default function WarehousesDashboardPage() {
                   <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-neutral-100 text-neutral-800">
                     {item.code}
                   </span>
-                  <h3 className="font-bold text-sm text-neutral-900">{item.name}</h3>
+                  <h3 className="font-bold text-sm text-neutral-900">
+                    {item.name}
+                  </h3>
                   {item.isDefault && (
                     <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
                       Hub Principal
@@ -1178,10 +1325,10 @@ export default function WarehousesDashboardPage() {
                 <div className="flex items-center gap-3 text-xs text-neutral-500 flex-wrap">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-neutral-400" />
-                    {item.city} ({item.address || 'Adresse'})
+                    {item.city} ({item.address || "Adresse"})
                   </span>
                   <span>•</span>
-                  <span>Responsable: {item.managerName || 'N/A'}</span>
+                  <span>Responsable: {item.managerName || "N/A"}</span>
                   <span>•</span>
                   <span>{item.surfaceM2 || 1200} m²</span>
                 </div>
@@ -1190,9 +1337,12 @@ export default function WarehousesDashboardPage() {
 
             <div className="flex items-center gap-4 self-end md:self-center">
               <div className="text-right">
-                <span className="text-[11px] text-neutral-400 block">Remplissage</span>
+                <span className="text-[11px] text-neutral-400 block">
+                  Remplissage
+                </span>
                 <span className="text-xs font-bold text-neutral-900 font-mono">
-                  {item.occupancyPercent || 0}% ({item.usedPallets || 0} / {item.maxPallets || 0} pal.)
+                  {item.occupancyPercent || 0}% ({item.usedPallets || 0} /{" "}
+                  {item.maxPallets || 0} pal.)
                 </span>
               </div>
               <Button
@@ -1211,7 +1361,9 @@ export default function WarehousesDashboardPage() {
         renderMatrixCard={(item, isChecked, onToggleCheck) => (
           <div
             className={`p-4 sm:p-5 bg-white rounded-2xl border shadow-xs flex flex-col justify-between hover:border-amber-300 transition space-y-4 ${
-              isChecked ? 'border-[#C59B27] ring-2 ring-[#C59B27]/20 bg-[#FBF9F4]/30' : 'border-neutral-200/80'
+              isChecked
+                ? "border-[#C59B27] ring-2 ring-[#C59B27]/20 bg-[#FBF9F4]/30"
+                : "border-neutral-200/80"
             }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1225,8 +1377,8 @@ export default function WarehousesDashboardPage() {
                   aria-label={`Sélectionner ${item.name}`}
                   className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition cursor-pointer ${
                     isChecked
-                      ? 'bg-[#C59B27] border-[#C59B27] text-white'
-                      : 'border-neutral-300 bg-white hover:border-[#C59B27]'
+                      ? "bg-[#C59B27] border-[#C59B27] text-white"
+                      : "border-neutral-300 bg-white hover:border-[#C59B27]"
                   }`}
                 >
                   {isChecked && <_WhCheck className="w-3 h-3" />}
@@ -1238,7 +1390,9 @@ export default function WarehousesDashboardPage() {
                   <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 border border-neutral-200">
                     {item.code}
                   </span>
-                  <h4 className="font-bold text-xs text-neutral-900 mt-1 line-clamp-1">{item.name}</h4>
+                  <h4 className="font-bold text-xs text-neutral-900 mt-1 line-clamp-1">
+                    {item.name}
+                  </h4>
                 </div>
               </div>
               {item.isDefault && (
@@ -1251,21 +1405,28 @@ export default function WarehousesDashboardPage() {
             <div className="space-y-2 text-xs text-neutral-600 bg-neutral-50/60 p-3 rounded-xl border border-neutral-100 font-sans">
               <div className="flex items-center justify-between">
                 <span className="text-neutral-400">Ville :</span>
-                <span className="font-semibold text-neutral-800">{item.city}</span>
+                <span className="font-semibold text-neutral-800">
+                  {item.city}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-neutral-400">Allées & Zones :</span>
-                <span className="font-bold text-neutral-800">{item.aisles.length} allée(s)</span>
+                <span className="font-bold text-neutral-800">
+                  {item.aisles.length} allée(s)
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-neutral-400">Tarmas / Râteliers :</span>
                 <span className="font-bold text-neutral-800">
-                  {item.aisles.reduce((acc, a) => acc + a.tarmas.length, 0)} tarmas
+                  {item.aisles.reduce((acc, a) => acc + a.tarmas.length, 0)}{" "}
+                  tarmas
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-neutral-400">Occupation :</span>
-                <span className="font-mono font-bold text-amber-700">{item.occupancyPercent || 0}%</span>
+                <span className="font-mono font-bold text-amber-700">
+                  {item.occupancyPercent || 0}%
+                </span>
               </div>
             </div>
 
@@ -1296,7 +1457,8 @@ export default function WarehousesDashboardPage() {
                     Arborescence Hiérarchique Physique des Stocks
                   </h3>
                   <p className="text-[11px] text-neutral-500">
-                    Structure complète : Entrepôt ➔ Allée / Emplacement ➔ Râtelier Tarma ➔ Étagère ➔ Articles
+                    Structure complète : Entrepôt ➔ Allée / Emplacement ➔
+                    Râtelier Tarma ➔ Étagère ➔ Articles
                   </p>
                 </div>
               </div>
@@ -1376,7 +1538,9 @@ export default function WarehousesDashboardPage() {
                             )}
                           </div>
                           <p className="text-[11px] text-neutral-500 mt-0.5 font-sans">
-                            {wh.city} • {wh.surfaceM2} m² • Responsable: {wh.managerName || 'N/A'} • {wh.aisles.length} Allée(s)
+                            {wh.city} • {wh.surfaceM2} m² • Responsable:{" "}
+                            {wh.managerName || "N/A"} • {wh.aisles.length}{" "}
+                            Allée(s)
                           </p>
                         </div>
                       </div>
@@ -1418,12 +1582,17 @@ export default function WarehousesDashboardPage() {
                                     Stock Dépôt Général (Non affecté aux allées)
                                   </span>
                                   <span className="text-[10px] text-amber-800 block">
-                                    Articles stockés directement dans le dépôt sans affectation d'allée spécifique
+                                    Articles stockés directement dans le dépôt
+                                    sans affectation d'allée spécifique
                                   </span>
                                 </div>
                               </div>
                               <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-white text-amber-900 border border-amber-300 font-mono">
-                                {wh.directArticles.reduce((acc, a) => acc + a.physicalQty, 0)} unités directes
+                                {wh.directArticles.reduce(
+                                  (acc, a) => acc + a.physicalQty,
+                                  0,
+                                )}{" "}
+                                unités directes
                               </span>
                             </div>
 
@@ -1436,7 +1605,11 @@ export default function WarehousesDashboardPage() {
                                   <div className="flex items-center gap-2 min-w-0">
                                     <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 shrink-0 overflow-hidden flex items-center justify-center">
                                       {art.imageUrl ? (
-                                        <img src={art.imageUrl} alt={art.name} className="w-full h-full object-cover" />
+                                        <img
+                                          src={art.imageUrl}
+                                          alt={art.name}
+                                          className="w-full h-full object-cover"
+                                        />
                                       ) : (
                                         <Package className="w-4 h-4 text-amber-600" />
                                       )}
@@ -1445,7 +1618,10 @@ export default function WarehousesDashboardPage() {
                                       <span className="font-mono text-[9px] font-bold text-neutral-500 block truncate">
                                         {art.sku}
                                       </span>
-                                      <span className="font-bold text-xs text-neutral-900 block truncate" title={art.name}>
+                                      <span
+                                        className="font-bold text-xs text-neutral-900 block truncate"
+                                        title={art.name}
+                                      >
                                         {art.name}
                                       </span>
                                     </div>
@@ -1462,7 +1638,8 @@ export default function WarehousesDashboardPage() {
                         )}
                         {wh.aisles.length === 0 ? (
                           <div className="p-4 rounded-xl border border-dashed border-neutral-200 text-center text-xs text-neutral-400 font-mono">
-                            Aucune allée ou zone physique configurée pour cet entrepôt.
+                            Aucune allée ou zone physique configurée pour cet
+                            entrepôt.
                           </div>
                         ) : (
                           wh.aisles.map((aisle) => {
@@ -1500,7 +1677,8 @@ export default function WarehousesDashboardPage() {
                                   </div>
                                   <div className="flex items-center gap-2">
                                     <span className="text-[10px] font-mono font-bold text-blue-900 bg-blue-100/80 px-2 py-0.5 rounded-md border border-blue-200">
-                                      {getAisleTotalPhysicalQty(aisle)} unités en allée
+                                      {getAisleTotalPhysicalQty(aisle)} unités
+                                      en allée
                                     </span>
                                     <span className="text-[11px] font-mono text-neutral-400">
                                       {aisle.tarmas.length} Tarma(s)
@@ -1517,7 +1695,8 @@ export default function WarehousesDashboardPage() {
                                       </div>
                                     ) : (
                                       aisle.tarmas.map((tarma) => {
-                                        const isTarmaExpanded = !!expandedNodes[tarma.id];
+                                        const isTarmaExpanded =
+                                          !!expandedNodes[tarma.id];
                                         return (
                                           <div
                                             key={tarma.id}
@@ -1525,7 +1704,9 @@ export default function WarehousesDashboardPage() {
                                           >
                                             {/* TARMA HEADER */}
                                             <div
-                                              onClick={() => toggleNode(tarma.id)}
+                                              onClick={() =>
+                                                toggleNode(tarma.id)
+                                              }
                                               className="px-3.5 py-2 bg-purple-50/40 flex items-center justify-between cursor-pointer border-b border-neutral-200/60 hover:bg-purple-50/70 transition select-none"
                                             >
                                               <div className="flex items-center gap-2">
@@ -1549,10 +1730,14 @@ export default function WarehousesDashboardPage() {
                                               </div>
                                               <div className="flex items-center gap-2">
                                                 <span className="text-[10px] font-mono font-bold text-purple-900 bg-purple-100/90 px-2 py-0.5 rounded-md border border-purple-200">
-                                                  {getTarmaTotalPhysicalQty(tarma)} unités
+                                                  {getTarmaTotalPhysicalQty(
+                                                    tarma,
+                                                  )}{" "}
+                                                  unités
                                                 </span>
                                                 <span className="text-[10px] font-mono text-purple-800 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                                                  {tarma.shelves.length} Étagère(s)
+                                                  {tarma.shelves.length}{" "}
+                                                  Étagère(s)
                                                 </span>
                                               </div>
                                             </div>
@@ -1562,7 +1747,8 @@ export default function WarehousesDashboardPage() {
                                               <div className="p-3 space-y-2 bg-white">
                                                 {tarma.shelves.length === 0 ? (
                                                   <div className="p-2 text-center text-[10px] text-neutral-400 font-mono">
-                                                    Aucune étagère configurée sur ce râtelier.
+                                                    Aucune étagère configurée
+                                                    sur ce râtelier.
                                                   </div>
                                                 ) : (
                                                   tarma.shelves.map((shelf) => (
@@ -1581,55 +1767,80 @@ export default function WarehousesDashboardPage() {
                                                           </span>
                                                         </div>
                                                         <span className="text-[10px] font-mono text-neutral-500">
-                                                          Max: {shelf.maxWeightKg || 800} kg • {shelf.articles.length} article(s)
+                                                          Max:{" "}
+                                                          {shelf.maxWeightKg ||
+                                                            800}{" "}
+                                                          kg •{" "}
+                                                          {
+                                                            shelf.articles
+                                                              .length
+                                                          }{" "}
+                                                          article(s)
                                                         </span>
                                                       </div>
 
                                                       {/* LEVEL 5: ARTICLES TILES */}
-                                                      {shelf.articles.length > 0 && (
+                                                      {shelf.articles.length >
+                                                        0 && (
                                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
-                                                          {shelf.articles.map((art) => (
-                                                            <div
-                                                              key={art.id}
-                                                              className="p-2.5 rounded-lg border border-neutral-200 bg-white flex items-center justify-between gap-2 shadow-2xs"
-                                                            >
-                                                              <div className="flex items-center gap-2 min-w-0">
-                                                                <div className="w-8 h-8 rounded-lg bg-neutral-100 border border-neutral-200 shrink-0 overflow-hidden flex items-center justify-center">
-                                                                  {art.imageUrl ? (
-                                                                    <img
-                                                                      src={art.imageUrl}
-                                                                      alt={art.name}
-                                                                      className="w-full h-full object-cover"
-                                                                    />
-                                                                  ) : (
-                                                                    <Package className="w-4 h-4 text-neutral-400" />
+                                                          {shelf.articles.map(
+                                                            (art) => (
+                                                              <div
+                                                                key={art.id}
+                                                                className="p-2.5 rounded-lg border border-neutral-200 bg-white flex items-center justify-between gap-2 shadow-2xs"
+                                                              >
+                                                                <div className="flex items-center gap-2 min-w-0">
+                                                                  <div className="w-8 h-8 rounded-lg bg-neutral-100 border border-neutral-200 shrink-0 overflow-hidden flex items-center justify-center">
+                                                                    {art.imageUrl ? (
+                                                                      <img
+                                                                        src={
+                                                                          art.imageUrl
+                                                                        }
+                                                                        alt={
+                                                                          art.name
+                                                                        }
+                                                                        className="w-full h-full object-cover"
+                                                                      />
+                                                                    ) : (
+                                                                      <Package className="w-4 h-4 text-neutral-400" />
+                                                                    )}
+                                                                  </div>
+                                                                  <div className="min-w-0">
+                                                                    <span className="font-mono text-[9px] font-bold text-neutral-500 block truncate">
+                                                                      {art.sku}
+                                                                    </span>
+                                                                    <span
+                                                                      className="font-bold text-xs text-neutral-900 block truncate"
+                                                                      title={
+                                                                        art.name
+                                                                      }
+                                                                    >
+                                                                      {art.name}
+                                                                    </span>
+                                                                  </div>
+                                                                </div>
+
+                                                                <div className="text-right shrink-0">
+                                                                  <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 block">
+                                                                    {
+                                                                      art.physicalQty
+                                                                    }{" "}
+                                                                    en stock
+                                                                  </span>
+                                                                  {art.reservedQty >
+                                                                    0 && (
+                                                                    <span className="text-[9px] font-mono text-amber-600 block mt-0.5">
+                                                                      (
+                                                                      {
+                                                                        art.reservedQty
+                                                                      }{" "}
+                                                                      rés.)
+                                                                    </span>
                                                                   )}
                                                                 </div>
-                                                                <div className="min-w-0">
-                                                                  <span className="font-mono text-[9px] font-bold text-neutral-500 block truncate">
-                                                                    {art.sku}
-                                                                  </span>
-                                                                  <span
-                                                                    className="font-bold text-xs text-neutral-900 block truncate"
-                                                                    title={art.name}
-                                                                  >
-                                                                    {art.name}
-                                                                  </span>
-                                                                </div>
                                                               </div>
-
-                                                              <div className="text-right shrink-0">
-                                                                <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 block">
-                                                                  {art.physicalQty} en stock
-                                                                </span>
-                                                                {art.reservedQty > 0 && (
-                                                                  <span className="text-[9px] font-mono text-amber-600 block mt-0.5">
-                                                                    ({art.reservedQty} rés.)
-                                                                  </span>
-                                                                )}
-                                                              </div>
-                                                            </div>
-                                                          ))}
+                                                            ),
+                                                          )}
                                                         </div>
                                                       )}
                                                     </div>
@@ -1666,7 +1877,11 @@ export default function WarehousesDashboardPage() {
           setArticlesModalWarehouse(null);
           setModalArticles([]);
         }}
-        title={articlesModalWarehouse ? `Inventaire & Articles — ${articlesModalWarehouse.name}` : ''}
+        title={
+          articlesModalWarehouse
+            ? `Inventaire & Articles — ${articlesModalWarehouse.name}`
+            : ""
+        }
         subtitle={`${modalArticles.length} article(s) localisé(s) dans l’arborescence physique de ce dépôt`}
         articles={modalArticles}
       />
@@ -1677,8 +1892,16 @@ export default function WarehousesDashboardPage() {
       <Modal
         isOpen={!!inspectingWarehouse}
         onClose={() => setInspectingWarehouse(null)}
-        title={inspectingWarehouse ? `Fiche Technique Dépôt : ${inspectingWarehouse.code}` : ''}
-        subtitle={inspectingWarehouse ? `${inspectingWarehouse.name} (${inspectingWarehouse.city})` : ''}
+        title={
+          inspectingWarehouse
+            ? `Fiche Technique Dépôt : ${inspectingWarehouse.code}`
+            : ""
+        }
+        subtitle={
+          inspectingWarehouse
+            ? `${inspectingWarehouse.name} (${inspectingWarehouse.city})`
+            : ""
+        }
         type="details"
         size="lg"
         footer={
@@ -1719,7 +1942,8 @@ export default function WarehousesDashboardPage() {
                   Palettes Occupées
                 </span>
                 <span className="text-lg font-black text-amber-700 mt-0.5 block font-mono">
-                  {inspectingWarehouse.usedPallets || 0} pal. ({inspectingWarehouse.occupancyPercent || 0}%)
+                  {inspectingWarehouse.usedPallets || 0} pal. (
+                  {inspectingWarehouse.occupancyPercent || 0}%)
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
@@ -1727,23 +1951,28 @@ export default function WarehousesDashboardPage() {
                   Responsable
                 </span>
                 <span className="text-xs font-bold text-neutral-900 mt-1 block truncate">
-                  {inspectingWarehouse.managerName || 'Non assigné'}
+                  {inspectingWarehouse.managerName || "Non assigné"}
                 </span>
               </div>
             </div>
 
             {/* Contact Details */}
             <div className="p-4 rounded-xl bg-white border border-neutral-200 space-y-2">
-              <h4 className="font-bold text-neutral-900">Coordonnées & Accès Quai</h4>
+              <h4 className="font-bold text-neutral-900">
+                Coordonnées & Accès Quai
+              </h4>
               <p className="text-neutral-600">
-                <strong>Adresse :</strong> {inspectingWarehouse.address || 'Non renseignée'}
+                <strong>Adresse :</strong>{" "}
+                {inspectingWarehouse.address || "Non renseignée"}
               </p>
               <div className="flex items-center gap-4 text-neutral-600 flex-wrap">
                 <span>
-                  <strong>Téléphone :</strong> {inspectingWarehouse.phone || '+216 73 300 400'}
+                  <strong>Téléphone :</strong>{" "}
+                  {inspectingWarehouse.phone || "+216 73 300 400"}
                 </span>
                 <span>
-                  <strong>Email :</strong> {inspectingWarehouse.email || 'depot@royal.com.tn'}
+                  <strong>Email :</strong>{" "}
+                  {inspectingWarehouse.email || "depot@royalelectro.tn"}
                 </span>
               </div>
             </div>
@@ -1751,7 +1980,9 @@ export default function WarehousesDashboardPage() {
             {/* Visual Scheme / Location Overview */}
             <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="font-bold text-neutral-900">Schéma des Allées & Équipements Tarma</h4>
+                <h4 className="font-bold text-neutral-900">
+                  Schéma des Allées & Équipements Tarma
+                </h4>
                 <span className="text-[10px] font-mono text-neutral-500">
                   {inspectingWarehouse.aisles.length} Allées au plan
                 </span>
@@ -1759,13 +1990,18 @@ export default function WarehousesDashboardPage() {
 
               <div className="space-y-2">
                 {inspectingWarehouse.aisles.map((a) => (
-                  <div key={a.id} className="p-3 rounded-lg bg-white border border-neutral-200 space-y-1.5">
+                  <div
+                    key={a.id}
+                    className="p-3 rounded-lg bg-white border border-neutral-200 space-y-1.5"
+                  >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-xs text-blue-900 px-2 py-0.5 rounded bg-blue-50 border border-blue-200">
                           {a.code}
                         </span>
-                        <span className="font-bold text-neutral-900">{a.name}</span>
+                        <span className="font-bold text-neutral-900">
+                          {a.name}
+                        </span>
                       </div>
                       <span className="text-[10px] text-neutral-400 font-mono">
                         {a.tarmas.length} râtelier(s) Tarma
@@ -1789,7 +2025,7 @@ export default function WarehousesDashboardPage() {
         )}
       </Modal>
 
-          {/* MODAL: CRÉER / MODIFIER ENTREPÔT */}
+      {/* MODAL: CRÉER / MODIFIER ENTREPÔT */}
       <DeleteConfirmModal
         isOpen={isBulkDeleteOpen}
         onClose={() => setIsBulkDeleteOpen(false)}
@@ -1803,11 +2039,11 @@ export default function WarehousesDashboardPage() {
         onClose={() => setIsModalOpen(false)}
         title={
           editingWarehouse
-            ? `Modifier ${editingWarehouse.type === 'STORE_RESERVE' ? 'le Showroom' : 'l’Entrepôt'} ${editingWarehouse.code}`
-            : 'Créer un Nouvel Établissement (Dépôt ou Showroom)'
+            ? `Modifier ${editingWarehouse.type === "STORE_RESERVE" ? "le Showroom" : "l’Entrepôt"} ${editingWarehouse.code}`
+            : "Créer un Nouvel Établissement (Dépôt ou Showroom)"
         }
         subtitle="Renseignez les paramètres logistiques et l'affectation territoriale."
-        type={editingWarehouse ? 'edit' : 'create'}
+        type={editingWarehouse ? "edit" : "create"}
         size="4xl"
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
@@ -1827,23 +2063,41 @@ export default function WarehousesDashboardPage() {
               size="sm"
               className="text-xs py-2 px-5"
             >
-              {editingWarehouse ? 'Enregistrer les Modifications' : 'Créer l’Entrepôt'}
+              {editingWarehouse
+                ? "Enregistrer les Modifications"
+                : "Créer l’Entrepôt"}
             </Button>
           </div>
         }
       >
-        <form id="warehouse-form" onSubmit={handleSaveWarehouse} className="p-6 space-y-4 text-xs">
+        <form
+          id="warehouse-form"
+          onSubmit={handleSaveWarehouse}
+          className="p-6 space-y-4 text-xs"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label={formType === 'STORE_RESERVE' ? "Nom du Showroom / Boutique *" : "Nom du Dépôt / Entrepôt *"}
-              placeholder={formType === 'STORE_RESERVE' ? "ex: Showroom Tunis — Les Berges du Lac II" : "ex: Dépôt Sousse — Hub Central"}
+              label={
+                formType === "STORE_RESERVE"
+                  ? "Nom du Showroom / Boutique *"
+                  : "Nom du Dépôt / Entrepôt *"
+              }
+              placeholder={
+                formType === "STORE_RESERVE"
+                  ? "ex: Showroom Tunis — Les Berges du Lac II"
+                  : "ex: Dépôt Sousse — Hub Central"
+              }
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
               required
             />
             <Input
               label="Code Logistique Unique *"
-              placeholder={formType === 'STORE_RESERVE' ? "ex: SHR-LAC2-01" : "ex: DEP-SOUSSE-01"}
+              placeholder={
+                formType === "STORE_RESERVE"
+                  ? "ex: SHR-LAC2-01"
+                  : "ex: DEP-SOUSSE-01"
+              }
               value={formCode}
               onChange={(e) => setFormCode(e.target.value.toUpperCase())}
               required
@@ -1857,10 +2111,13 @@ export default function WarehousesDashboardPage() {
                 value={formType}
                 onChange={(e) => setFormType(e.target.value as any)}
                 options={[
-                  { value: 'STORE_RESERVE', label: 'Showroom Commercial & Boutique de Vente' },
-                  { value: 'CENTRAL_HUB', label: 'Hub Logistique Central' },
-                  { value: 'SECONDARY', label: 'Entrepôt Régional Secondaire' },
-                  { value: 'TRANSIT', label: 'Plateforme de Transit' },
+                  {
+                    value: "STORE_RESERVE",
+                    label: "Showroom Commercial & Boutique de Vente",
+                  },
+                  { value: "CENTRAL_HUB", label: "Hub Logistique Central" },
+                  { value: "SECONDARY", label: "Entrepôt Régional Secondaire" },
+                  { value: "TRANSIT", label: "Plateforme de Transit" },
                 ]}
               />
             </div>
@@ -1871,11 +2128,11 @@ export default function WarehousesDashboardPage() {
                 value={formCity}
                 onChange={(e) => setFormCity(e.target.value)}
                 options={[
-                  { value: 'Sousse', label: 'Sousse' },
-                  { value: 'Tunis', label: 'Tunis' },
-                  { value: 'La Marsa', label: 'La Marsa' },
-                  { value: 'Sfax', label: 'Sfax' },
-                  { value: 'Nabeul', label: 'Nabeul' },
+                  { value: "Sousse", label: "Sousse" },
+                  { value: "Tunis", label: "Tunis" },
+                  { value: "La Marsa", label: "La Marsa" },
+                  { value: "Sfax", label: "Sfax" },
+                  { value: "Nabeul", label: "Nabeul" },
                 ]}
               />
             </div>
@@ -1904,7 +2161,7 @@ export default function WarehousesDashboardPage() {
             />
             <Input
               label="Email de Réception / Quai"
-              placeholder="ex: depot.sousse@royal.com.tn"
+              placeholder="ex: depot.sousse@royalelectro.tn"
               value={formEmail}
               onChange={(e) => setFormEmail(e.target.value)}
             />
@@ -1931,24 +2188,26 @@ export default function WarehousesDashboardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div className="flex items-center justify-between p-3.5 bg-neutral-50 rounded-xl border border-neutral-200">
               <div>
-                <span className="font-bold text-neutral-900 block text-xs">Entrepôt Actif</span>
-                <span className="text-[11px] text-neutral-500">Autoriser les réceptions et sorties</span>
+                <span className="font-bold text-neutral-900 block text-xs">
+                  Entrepôt Actif
+                </span>
+                <span className="text-[11px] text-neutral-500">
+                  Autoriser les réceptions et sorties
+                </span>
               </div>
-              <Toggle
-                checked={formIsActive}
-                onChange={setFormIsActive}
-              />
+              <Toggle checked={formIsActive} onChange={setFormIsActive} />
             </div>
 
             <div className="flex items-center justify-between p-3.5 bg-neutral-50 rounded-xl border border-neutral-200">
               <div>
-                <span className="font-bold text-neutral-900 block text-xs">Hub Principal</span>
-                <span className="text-[11px] text-neutral-500">Destination par défaut des réceptions</span>
+                <span className="font-bold text-neutral-900 block text-xs">
+                  Hub Principal
+                </span>
+                <span className="text-[11px] text-neutral-500">
+                  Destination par défaut des réceptions
+                </span>
               </div>
-              <Toggle
-                checked={formIsDefault}
-                onChange={setFormIsDefault}
-              />
+              <Toggle checked={formIsDefault} onChange={setFormIsDefault} />
             </div>
           </div>
         </form>

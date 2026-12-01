@@ -444,7 +444,7 @@ export default function CheckoutPage() {
         }
         const orderTotal = items.reduce((sum, it) => sum + it.lineTotal, 0);
         trackMarketingEvent('Purchase', {
-          value: orderTotal,
+          value: Number(data.data?.totalAmount ?? finalTotal ?? orderTotal),
           transaction_id: data.data.reference,
           content_ids: items.map((it) => it.productId || it.variantId),
         });

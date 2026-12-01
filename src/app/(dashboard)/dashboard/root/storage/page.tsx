@@ -53,7 +53,7 @@ const STORAGE_GUIDE_STEPS: ViewGuideStep[] = [
     fields: [
       {
         label: 'Account ID & API Token (S3)',
-        example: 'Bucket: royal-media • Public URL: https://media.royal.com.tn',
+        example: 'Bucket: royal-media • Public URL: https://media.royalelectro.tn',
         steps: [
           'Créez un compte gratuit Cloudflare → R2 Object Storage → Créez un bucket « royal-media ».',
           'Activez l’accès public (r2.dev ou domaine personnalisé CNAME) pour obtenir l’URL publique CDN.',
@@ -352,8 +352,8 @@ export default function MediaStorageRootPage() {
             </div>
 
             <Input
-              label="URL Publique CDN (r2.dev ou media.royal.com.tn)"
-              placeholder="https://media.royal.com.tn"
+              label="URL Publique CDN (r2.dev ou media.royalelectro.tn)"
+              placeholder="https://media.royalelectro.tn"
               value={config.r2PublicBaseUrl}
               onChange={(e) => setConfig({ ...config, r2PublicBaseUrl: e.target.value })}
             />

@@ -63,7 +63,7 @@ export default function NewslettersPage() {
   const [campaignBody, setCampaignBody] = React.useState('');
   const [campaignPromoCode, setCampaignPromoCode] = React.useState('ROYALVIP');
   const [campaignDiscountPercent, setCampaignDiscountPercent] = React.useState('15');
-  const [campaignUrl, setCampaignUrl] = React.useState('https://royal.com.tn/articles');
+  const [campaignUrl, setCampaignUrl] = React.useState('https://royalelectro.tn/articles');
   const [campaignTarget, setCampaignTarget] = React.useState<'ACTIVE' | 'SELECTED' | 'TEST'>('ACTIVE');
   const [campaignTestEmail, setCampaignTestEmail] = React.useState('');
   const [isSending, setIsSending] = React.useState(false);
@@ -746,7 +746,7 @@ export default function NewslettersPage() {
                   type="text"
                   value={campaignUrl}
                   onChange={(e) => setCampaignUrl(e.target.value)}
-                  placeholder="https://royal.com.tn/articles"
+                  placeholder="https://royalelectro.tn/articles"
                   className="w-full h-9 px-3 rounded-xl border border-[#E6E1D6] bg-white text-xs"
                 />
               </div>
@@ -782,7 +782,7 @@ export default function NewslettersPage() {
                 firstName: campaignLocale === 'AR' ? 'حريفنا الكريم' : 'Sami',
                 promoCode: campaignPromoCode || 'ROYALVIP',
                 discountPercent: campaignDiscountPercent || '15',
-                campaignUrl: campaignUrl || 'https://royal.com.tn/articles',
+                campaignUrl: campaignUrl || 'https://royalelectro.tn/articles',
               }}
             />
           </div>

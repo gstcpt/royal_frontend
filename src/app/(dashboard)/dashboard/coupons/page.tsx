@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Tag,
   Plus,
@@ -15,25 +15,25 @@ import {
   DollarSign,
   Ticket,
   Search,
-} from 'lucide-react';
-import { DataTable, ColumnDef } from '@/components/ui/data-table';
-import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/modal';
-import { Toast } from '@/components/ui/toast';
-import { Breadcrumb } from '@/components/ui/breadcrumb';
-import { Select } from '@/components/ui/select';
-import { Toggle } from '@/components/ui/toggle';
-import { DateRangePicker } from '@/components/ui/date-range-picker';
-import { DeleteConfirmModal } from '@/components/ui/modal';
-import { fetchApi, fetchAllPaginated } from '@/lib/api';
-import { useAuthStore } from '@/stores/auth.store';
-import { cn, formatTndCurrency } from '@/lib/utils';
+} from "lucide-react";
+import { DataTable, ColumnDef } from "@/components/ui/data-table";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { Toast } from "@/components/ui/toast";
+import { Breadcrumb } from "@/components/ui/breadcrumb";
+import { Select } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { DeleteConfirmModal } from "@/components/ui/modal";
+import { fetchApi, fetchAllPaginated } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth.store";
+import { cn, formatTndCurrency } from "@/lib/utils";
 
 export interface CouponItem {
   id: string;
   code: string;
   description: string | null;
-  type: 'PERCENTAGE' | 'FIXED_AMOUNT' | 'FREE_SHIPPING';
+  type: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_SHIPPING";
   value: number;
   minOrderAmount: number | null;
   maxDiscount: number | null;
@@ -62,7 +62,9 @@ interface RealSimpleOption {
 }
 
 export default function DashboardCouponsPage() {
-  const canDeleteCoupon = useAuthStore((s) => s.hasPermission('coupons.delete'));
+  const canDeleteCoupon = useAuthStore((s) =>
+    s.hasPermission("coupons.delete"),
+  );
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [realArticles, setRealArticles] = useState<RealArticleOption[]>([]);
   const [realCategories, setRealCategories] = useState<RealSimpleOption[]>([]);
@@ -75,24 +77,34 @@ export default function DashboardCouponsPage() {
   const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
-  const [freeShippingThreshold, setFreeShippingThreshold] = useState<string>('150');
-  const [standardShippingFee, setStandardShippingFee] = useState<string>('7');
+  const [freeShippingThreshold, setFreeShippingThreshold] =
+    useState<string>("150");
+  const [standardShippingFee, setStandardShippingFee] = useState<string>("7");
   const [savingShipping, setSavingShipping] = useState(false);
-  const [articleSearchQuery, setArticleSearchQuery] = useState('');
+  const [articleSearchQuery, setArticleSearchQuery] = useState("");
   const [minQuantityArticle, setMinQuantityArticle] = useState(2);
 
   const [formData, setFormData] = useState({
-    code: '',
-    description: '',
-    type: 'PERCENTAGE' as 'PERCENTAGE' | 'FIXED_AMOUNT' | 'FREE_SHIPPING',
+    code: "",
+    description: "",
+    type: "PERCENTAGE" as "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_SHIPPING",
     value: 10,
     minOrderAmount: 50,
     maxDiscount: 100,
     usageLimit: 500,
     startDate: new Date().toISOString().slice(0, 16),
-    endDate: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 16),
-    targetType: 'ALL' as 'ALL' | 'ARTICLE' | 'CATEGORY' | 'BRAND' | 'CART_TOTAL' | 'QUANTITY' | 'CUSTOMER',
-    targetValue: '',
+    endDate: new Date(Date.now() + 30 * 24 * 3600 * 1000)
+      .toISOString()
+      .slice(0, 16),
+    targetType: "ALL" as
+      | "ALL"
+      | "ARTICLE"
+      | "CATEGORY"
+      | "BRAND"
+      | "CART_TOTAL"
+      | "QUANTITY"
+      | "CUSTOMER",
+    targetValue: "",
     isActive: true,
   });
 
@@ -100,7 +112,12 @@ export default function DashboardCouponsPage() {
     if (!articleSearchQuery.trim()) return realArticles.slice(0, 80);
     const q = articleSearchQuery.toLowerCase();
     return realArticles
-      .filter((a) => a.name.toLowerCase().includes(q) || a.sku.toLowerCase().includes(q) || a.categoryName.toLowerCase().includes(q))
+      .filter(
+        (a) =>
+          a.name.toLowerCase().includes(q) ||
+          a.sku.toLowerCase().includes(q) ||
+          a.categoryName.toLowerCase().includes(q),
+      )
       .slice(0, 80);
   }, [realArticles, articleSearchQuery]);
 
@@ -108,21 +125,29 @@ export default function DashboardCouponsPage() {
     const total = coupons.length;
     const active = coupons.filter((c) => c.isActive).length;
     const totalUsages = coupons.reduce((acc, c) => acc + c.usageCount, 0);
-    const percentageCount = coupons.filter((c) => c.type === 'PERCENTAGE').length;
+    const percentageCount = coupons.filter(
+      (c) => c.type === "PERCENTAGE",
+    ).length;
     return { total, active, totalUsages, percentageCount };
   }, [coupons]);
 
   const fetchCoupons = async () => {
     try {
       setIsLoading(true);
-      const { items: list } = await fetchAllPaginated<any>('/coupons', 200);
+      const { items: list } = await fetchAllPaginated<any>("/coupons", 200);
       setCoupons(
         (Array.isArray(list) ? list : []).map((c: any) => ({
           ...c,
           value: Number(c.value || 0),
-          minOrderAmount: c.minOrderAmount !== null && c.minOrderAmount !== undefined ? Number(c.minOrderAmount) : null,
-          maxDiscount: c.maxDiscount !== null && c.maxDiscount !== undefined ? Number(c.maxDiscount) : null,
-        }))
+          minOrderAmount:
+            c.minOrderAmount !== null && c.minOrderAmount !== undefined
+              ? Number(c.minOrderAmount)
+              : null,
+          maxDiscount:
+            c.maxDiscount !== null && c.maxDiscount !== undefined
+              ? Number(c.maxDiscount)
+              : null,
+        })),
       );
     } catch {
       // keep fallback if unauthorized/offline
@@ -133,45 +158,55 @@ export default function DashboardCouponsPage() {
 
   useEffect(() => {
     fetchCoupons();
-    fetchApi('/storefront-cms/config')
+    fetchApi("/storefront-cms/config")
       .then((res) => {
         const cfg = res?.data || res;
-        if (cfg?.freeShippingThreshold !== undefined) setFreeShippingThreshold(String(cfg.freeShippingThreshold));
-        if (cfg?.standardShippingFee !== undefined) setStandardShippingFee(String(cfg.standardShippingFee));
+        if (cfg?.freeShippingThreshold !== undefined)
+          setFreeShippingThreshold(String(cfg.freeShippingThreshold));
+        if (cfg?.standardShippingFee !== undefined)
+          setStandardShippingFee(String(cfg.standardShippingFee));
       })
       .catch(() => null);
-    fetchAllPaginated<any>('/products', 200)
+    fetchAllPaginated<any>("/products", 200)
       .then(({ items: list }) => {
         if (Array.isArray(list)) {
           setRealArticles(
             list.map((p: any) => ({
               id: p.id,
-              sku: p.sku || '',
-              name: p.name || '',
-              categoryName: p.category?.name || 'Catalogue',
+              sku: p.sku || "",
+              name: p.name || "",
+              categoryName: p.category?.name || "Catalogue",
               sellingPrice: Number(p.discountPrice || p.sellingPrice || 0),
-            }))
+            })),
           );
         }
       })
       .catch(() => null);
-    fetchApi('/categories?tree=false')
+    fetchApi("/categories?tree=false")
       .then((res) => {
         const list = res?.data || res || [];
         if (Array.isArray(list)) {
           setRealCategories(
             list
-              .filter((c: any) => c.isActive !== false && Number(c.productsCount ?? c._count?.products ?? 0) > 0)
-              .map((c: any) => ({ id: c.id, name: c.name }))
+              .filter(
+                (c: any) =>
+                  c.isActive !== false &&
+                  Number(c.productsCount ?? c._count?.products ?? 0) > 0,
+              )
+              .map((c: any) => ({ id: c.id, name: c.name })),
           );
         }
       })
       .catch(() => null);
-    fetchApi('/brands')
+    fetchApi("/brands")
       .then((res) => {
         const list = res?.data || res || [];
         if (Array.isArray(list)) {
-          setRealBrands(list.filter((b: any) => b.isActive !== false).map((b: any) => ({ id: b.id, name: b.name })));
+          setRealBrands(
+            list
+              .filter((b: any) => b.isActive !== false)
+              .map((b: any) => ({ id: b.id, name: b.name })),
+          );
         }
       })
       .catch(() => null);
@@ -180,16 +215,20 @@ export default function DashboardCouponsPage() {
   const handleSaveShippingConfig = async () => {
     setSavingShipping(true);
     try {
-      await fetchApi('/storefront-cms/shipping-config', {
-        method: 'PATCH',
+      await fetchApi("/storefront-cms/shipping-config", {
+        method: "PATCH",
         body: JSON.stringify({
           freeShippingThreshold: Number(freeShippingThreshold) || 0,
           standardShippingFee: Number(standardShippingFee) || 0,
         }),
       });
-      setFeedbackMessage(`Seuil livraison gratuite mis à jour à ${freeShippingThreshold} TND.`);
+      setFeedbackMessage(
+        `Seuil livraison gratuite mis à jour à ${freeShippingThreshold} TND.`,
+      );
     } catch (err: any) {
-      setFeedbackMessage(err?.message || 'Erreur lors de la mise à jour du seuil.');
+      setFeedbackMessage(
+        err?.message || "Erreur lors de la mise à jour du seuil.",
+      );
     } finally {
       setSavingShipping(false);
     }
@@ -197,22 +236,30 @@ export default function DashboardCouponsPage() {
 
   const openEditCoupon = (row: CouponItem) => {
     setEditingCouponId(row.id);
-    const savedTargets = Array.isArray(row.targetIds) ? row.targetIds.map(String) : [];
+    const savedTargets = Array.isArray(row.targetIds)
+      ? row.targetIds.map(String)
+      : [];
     setSelectedTargetIds(savedTargets);
     setMinQuantityArticle(row.minQuantity ? Number(row.minQuantity) : 2);
-    setArticleSearchQuery('');
+    setArticleSearchQuery("");
     setFormData({
       code: row.code,
-      description: row.description || '',
+      description: row.description || "",
       type: row.type,
       value: Number(row.value || 0),
       minOrderAmount: row.minOrderAmount ? Number(row.minOrderAmount) : 0,
       maxDiscount: row.maxDiscount ? Number(row.maxDiscount) : 100,
       usageLimit: row.usageLimit ? Number(row.usageLimit) : 500,
-      startDate: row.startsAt ? new Date(row.startsAt).toISOString().slice(0, 16) : new Date().toISOString().slice(0, 16),
-      endDate: row.expiresAt ? new Date(row.expiresAt).toISOString().slice(0, 16) : new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 16),
-      targetType: (row.targetType as any) || 'ALL',
-      targetValue: savedTargets[0] || '',
+      startDate: row.startsAt
+        ? new Date(row.startsAt).toISOString().slice(0, 16)
+        : new Date().toISOString().slice(0, 16),
+      endDate: row.expiresAt
+        ? new Date(row.expiresAt).toISOString().slice(0, 16)
+        : new Date(Date.now() + 30 * 24 * 3600 * 1000)
+            .toISOString()
+            .slice(0, 16),
+      targetType: (row.targetType as any) || "ALL",
+      targetValue: savedTargets[0] || "",
       isActive: row.isActive,
     });
     setShowModal(true);
@@ -220,27 +267,31 @@ export default function DashboardCouponsPage() {
 
   const toggleArticleTarget = (prodId: string) => {
     setSelectedTargetIds((prev) =>
-      prev.includes(prodId) ? prev.filter((id) => id !== prodId) : [...prev, prodId]
+      prev.includes(prodId)
+        ? prev.filter((id) => id !== prodId)
+        : [...prev, prodId],
     );
   };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.code.trim()) {
-      setFeedbackMessage('Le code promo est obligatoire.');
+      setFeedbackMessage("Le code promo est obligatoire.");
       return;
     }
     setCreating(true);
 
     try {
       const resolvedTargets =
-        formData.targetType === 'ARTICLE' || formData.targetType === 'QUANTITY'
+        formData.targetType === "ARTICLE" || formData.targetType === "QUANTITY"
           ? selectedTargetIds
-          : formData.targetType === 'CATEGORY' || formData.targetType === 'BRAND' || formData.targetType === 'CUSTOMER'
-          ? formData.targetValue.trim()
-            ? [formData.targetValue.trim()]
-            : []
-          : [];
+          : formData.targetType === "CATEGORY" ||
+              formData.targetType === "BRAND" ||
+              formData.targetType === "CUSTOMER"
+            ? formData.targetValue.trim()
+              ? [formData.targetValue.trim()]
+              : []
+            : [];
 
       const payload: Record<string, any> = {
         code: formData.code.toUpperCase().trim(),
@@ -250,23 +301,31 @@ export default function DashboardCouponsPage() {
         targetIds: resolvedTargets,
         isActive: formData.isActive,
       };
-      if (formData.targetType === 'QUANTITY') payload.minQuantity = Number(minQuantityArticle) || 1;
-      if (formData.description.trim()) payload.description = formData.description.trim();
-      if (formData.minOrderAmount) payload.minOrderAmount = Number(formData.minOrderAmount);
-      if (formData.maxDiscount && formData.type === 'PERCENTAGE') payload.maxDiscount = Number(formData.maxDiscount);
+      if (formData.targetType === "QUANTITY")
+        payload.minQuantity = Number(minQuantityArticle) || 1;
+      if (formData.description.trim())
+        payload.description = formData.description.trim();
+      if (formData.minOrderAmount)
+        payload.minOrderAmount = Number(formData.minOrderAmount);
+      if (formData.maxDiscount && formData.type === "PERCENTAGE")
+        payload.maxDiscount = Number(formData.maxDiscount);
       if (formData.usageLimit) payload.usageLimit = Number(formData.usageLimit);
-      if (formData.startDate) payload.startsAt = new Date(formData.startDate).toISOString();
-      if (formData.endDate) payload.expiresAt = new Date(formData.endDate).toISOString();
+      if (formData.startDate)
+        payload.startsAt = new Date(formData.startDate).toISOString();
+      if (formData.endDate)
+        payload.expiresAt = new Date(formData.endDate).toISOString();
 
       if (editingCouponId) {
         await fetchApi(`/coupons/${editingCouponId}`, {
-          method: 'PATCH',
+          method: "PATCH",
           body: JSON.stringify(payload),
         });
-        setFeedbackMessage(`Code promo "${payload.code}" mis à jour avec succès.`);
+        setFeedbackMessage(
+          `Code promo "${payload.code}" mis à jour avec succès.`,
+        );
       } else {
-        await fetchApi('/coupons', {
-          method: 'POST',
+        await fetchApi("/coupons", {
+          method: "POST",
           body: JSON.stringify(payload),
         });
         setFeedbackMessage(`Code promo "${payload.code}" créé avec succès.`);
@@ -275,24 +334,26 @@ export default function DashboardCouponsPage() {
       setShowModal(false);
       setEditingCouponId(null);
       setSelectedTargetIds([]);
-      setArticleSearchQuery('');
+      setArticleSearchQuery("");
       setFormData({
-        code: '',
-        description: '',
-        type: 'PERCENTAGE',
+        code: "",
+        description: "",
+        type: "PERCENTAGE",
         value: 10,
         minOrderAmount: 50,
         maxDiscount: 100,
         usageLimit: 500,
         startDate: new Date().toISOString().slice(0, 16),
-        endDate: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 16),
-        targetType: 'ALL',
-        targetValue: '',
+        endDate: new Date(Date.now() + 30 * 24 * 3600 * 1000)
+          .toISOString()
+          .slice(0, 16),
+        targetType: "ALL",
+        targetValue: "",
         isActive: true,
       });
       await fetchCoupons();
     } catch (err: any) {
-      setFeedbackMessage(err?.message || 'Erreur lors de l’enregistrement.');
+      setFeedbackMessage(err?.message || "Erreur lors de l’enregistrement.");
     } finally {
       setCreating(false);
     }
@@ -300,48 +361,58 @@ export default function DashboardCouponsPage() {
 
   const handleToggleCoupon = async (coupon: CouponItem) => {
     const next = !coupon.isActive;
-    setCoupons((prev) => prev.map((c) => (c.id === coupon.id ? { ...c, isActive: next } : c)));
+    setCoupons((prev) =>
+      prev.map((c) => (c.id === coupon.id ? { ...c, isActive: next } : c)),
+    );
     try {
       await fetchApi(`/coupons/${coupon.id}`, {
-        method: 'PATCH',
+        method: "PATCH",
         body: JSON.stringify({ isActive: next }),
       });
-      setFeedbackMessage(`Code promo "${coupon.code}" ${next ? 'activé' : 'désactivé'}.`);
+      setFeedbackMessage(
+        `Code promo "${coupon.code}" ${next ? "activé" : "désactivé"}.`,
+      );
     } catch (err: any) {
-      setCoupons((prev) => prev.map((c) => (c.id === coupon.id ? { ...c, isActive: coupon.isActive } : c)));
-      setFeedbackMessage(err?.message || 'Erreur lors de la modification.');
+      setCoupons((prev) =>
+        prev.map((c) =>
+          c.id === coupon.id ? { ...c, isActive: coupon.isActive } : c,
+        ),
+      );
+      setFeedbackMessage(err?.message || "Erreur lors de la modification.");
     }
   };
 
   const handleDeleteCoupon = async (id: string, code: string) => {
     try {
-      await fetchApi(`/coupons/${id}`, { method: 'DELETE' });
+      await fetchApi(`/coupons/${id}`, { method: "DELETE" });
       setCoupons((prev) => prev.filter((c) => c.id !== id));
       setFeedbackMessage(`Code promo "${code}" supprimé.`);
     } catch (err: any) {
-      setFeedbackMessage(err?.message || 'Erreur lors de la suppression.');
+      setFeedbackMessage(err?.message || "Erreur lors de la suppression.");
     }
   };
 
   const handleBulkCouponPatch = async (
-    patch: { isActive?: boolean; type?: CouponItem['type'] },
-    label: string
+    patch: { isActive?: boolean; type?: CouponItem["type"] },
+    label: string,
   ) => {
     if (selectedCouponIds.length === 0) return;
     try {
       await Promise.allSettled(
         selectedCouponIds.map((id) =>
           fetchApi(`/coupons/${id}`, {
-            method: 'PATCH',
+            method: "PATCH",
             body: JSON.stringify(patch),
-          })
-        )
+          }),
+        ),
       );
       setFeedbackMessage(`${selectedCouponIds.length} code(s) promo ${label}.`);
       setSelectedCouponIds([]);
       await fetchCoupons();
     } catch (err: any) {
-      setFeedbackMessage(err?.message || 'Erreur lors de la mise à jour groupée.');
+      setFeedbackMessage(
+        err?.message || "Erreur lors de la mise à jour groupée.",
+      );
     }
   };
 
@@ -349,21 +420,25 @@ export default function DashboardCouponsPage() {
     if (bulkDeleteCouponIds.length === 0) return;
     try {
       await Promise.allSettled(
-        bulkDeleteCouponIds.map((id) => fetchApi(`/coupons/${id}`, { method: 'DELETE' }))
+        bulkDeleteCouponIds.map((id) =>
+          fetchApi(`/coupons/${id}`, { method: "DELETE" }),
+        ),
       );
-      setFeedbackMessage(`${bulkDeleteCouponIds.length} code(s) promo supprimé(s).`);
+      setFeedbackMessage(
+        `${bulkDeleteCouponIds.length} code(s) promo supprimé(s).`,
+      );
       setBulkDeleteCouponIds([]);
       setSelectedCouponIds([]);
       await fetchCoupons();
     } catch (err: any) {
-      setFeedbackMessage(err?.message || 'Erreur suppression codes promo.');
+      setFeedbackMessage(err?.message || "Erreur suppression codes promo.");
     }
   };
 
   const columns: ColumnDef<CouponItem>[] = [
     {
-      key: 'code',
-      header: 'Code Promo & Campagne',
+      key: "code",
+      header: "Code Promo & Campagne",
       sortable: true,
       sortValue: (row) => row.code,
       render: (row) => (
@@ -376,27 +451,27 @@ export default function DashboardCouponsPage() {
               {row.code}
             </span>
             <span className="text-[11px] text-neutral-500 truncate max-w-[240px] block mt-0.5">
-              {row.description || 'Offre promotionnelle'}
+              {row.description || "Offre promotionnelle"}
             </span>
           </div>
         </div>
       ),
-      printRender: (row) => `${row.code} - ${row.description || ''}`,
+      printRender: (row) => `${row.code} - ${row.description || ""}`,
     },
     {
-      key: 'type',
-      header: 'Avantage & Remise',
+      key: "type",
+      header: "Avantage & Remise",
       sortable: true,
       sortValue: (row) => row.value,
       render: (row) => {
-        if (row.type === 'PERCENTAGE') {
+        if (row.type === "PERCENTAGE") {
           return (
             <span className="font-mono font-bold text-xs text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
               -{row.value}%
             </span>
           );
         }
-        if (row.type === 'FIXED_AMOUNT') {
+        if (row.type === "FIXED_AMOUNT") {
           return (
             <span className="font-mono font-bold text-xs text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
               -{formatTndCurrency(row.value)}
@@ -410,85 +485,105 @@ export default function DashboardCouponsPage() {
           </span>
         );
       },
-      printRender: (row) => row.type === 'PERCENTAGE' ? `-${row.value}%` : row.type === 'FIXED_AMOUNT' ? `-${row.value} TND` : 'Livraison Offerte',
+      printRender: (row) =>
+        row.type === "PERCENTAGE"
+          ? `-${row.value}%`
+          : row.type === "FIXED_AMOUNT"
+            ? `-${row.value} TND`
+            : "Livraison Offerte",
     },
     {
-      key: 'minOrderAmount',
-      header: 'Min. Panier Requis',
+      key: "minOrderAmount",
+      header: "Min. Panier Requis",
       sortable: true,
       sortValue: (row) => row.minOrderAmount || 0,
       render: (row) => (
         <span className="font-mono text-xs text-neutral-700">
-          {row.minOrderAmount ? formatTndCurrency(row.minOrderAmount) : 'Sans minimum'}
+          {row.minOrderAmount
+            ? formatTndCurrency(row.minOrderAmount)
+            : "Sans minimum"}
         </span>
       ),
-      printRender: (row) => row.minOrderAmount ? `${row.minOrderAmount} TND` : 'Sans minimum',
+      printRender: (row) =>
+        row.minOrderAmount ? `${row.minOrderAmount} TND` : "Sans minimum",
     },
     {
-      key: 'usageCount',
-      header: 'Utilisations & Plafond',
+      key: "usageCount",
+      header: "Utilisations & Plafond",
       sortable: true,
       sortValue: (row) => row.usageCount,
       render: (row) => (
         <div className="text-xs">
-          <span className="font-bold font-mono text-neutral-900">{row.usageCount}</span>
-          <span className="text-neutral-400 font-mono"> / {row.usageLimit || 'Illimité'}</span>
+          <span className="font-bold font-mono text-neutral-900">
+            {row.usageCount}
+          </span>
+          <span className="text-neutral-400 font-mono">
+            {" "}
+            / {row.usageLimit || "Illimité"}
+          </span>
         </div>
       ),
-      printRender: (row) => `${row.usageCount} / ${row.usageLimit || 'Illimité'}`,
+      printRender: (row) =>
+        `${row.usageCount} / ${row.usageLimit || "Illimité"}`,
     },
     {
-      key: 'isActive',
-      header: 'Statut',
+      key: "isActive",
+      header: "Statut",
       sortable: true,
       sortValue: (row) => (row.isActive ? 1 : 0),
       render: (row) => (
         <span
           className={cn(
-            'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border',
+            "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border",
             row.isActive
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : "bg-neutral-100 text-neutral-600 border-neutral-200",
           )}
         >
-          {row.isActive ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : null}
-          <span>{row.isActive ? 'Actif' : 'Désactivé'}</span>
+          {row.isActive ? (
+            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+          ) : null}
+          <span>{row.isActive ? "Actif" : "Désactivé"}</span>
         </span>
       ),
-      printRender: (row) => row.isActive ? 'Actif' : 'Désactivé',
+      printRender: (row) => (row.isActive ? "Actif" : "Désactivé"),
     },
     {
-      key: 'createdAt',
-      header: 'Date de Création',
+      key: "createdAt",
+      header: "Date de Création",
       sortable: true,
       sortValue: (row) => new Date(row.createdAt).getTime(),
       render: (row) => (
         <div className="text-xs text-neutral-600">
-          {new Date(row.createdAt).toLocaleDateString('fr-FR', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
+          {new Date(row.createdAt).toLocaleDateString("fr-FR", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
           })}
         </div>
       ),
-      printRender: (row) => new Date(row.createdAt).toLocaleDateString('fr-FR'),
+      printRender: (row) => new Date(row.createdAt).toLocaleDateString("fr-FR"),
     },
     {
-      key: 'actions',
-      header: 'Actions',
-      className: 'text-right no-print',
+      key: "actions",
+      header: "Actions",
+      className: "text-right no-print",
       render: (row) => (
         <div className="flex items-center justify-end gap-1.5">
           <button
             type="button"
             onClick={() => handleToggleCoupon(row)}
             className={cn(
-              'p-1.5 rounded-lg border transition shadow-2xs cursor-pointer',
+              "p-1.5 rounded-lg border transition shadow-2xs cursor-pointer",
               row.isActive
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                : 'border-neutral-200 bg-neutral-100 text-neutral-400 hover:bg-neutral-200'
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                : "border-neutral-200 bg-neutral-100 text-neutral-400 hover:bg-neutral-200",
             )}
-            title={row.isActive ? 'Désactiver ce code promo' : 'Activer ce code promo'}
+            title={
+              row.isActive
+                ? "Désactiver ce code promo"
+                : "Activer ce code promo"
+            }
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
           </button>
@@ -519,7 +614,7 @@ export default function DashboardCouponsPage() {
     <div className="space-y-6 max-w-[1720px] mx-auto">
       <Toast
         isOpen={!!feedbackMessage}
-        message={feedbackMessage || ''}
+        message={feedbackMessage || ""}
         type="success"
         onClose={() => setFeedbackMessage(null)}
       />
@@ -536,13 +631,14 @@ export default function DashboardCouponsPage() {
             </span>
           </div>
           <p className="text-xs text-neutral-500 mt-1 max-w-2xl">
-            Gérez les remises en pourcentage, bons d’achat en dinars et gratuité des frais de livraison pour le storefront et le checkout.
+            Gérez les remises en pourcentage, bons d’achat en dinars et gratuité
+            des frais de livraison pour le storefront et le checkout.
           </p>
           <Breadcrumb
             className="mt-2"
             items={[
-              { label: 'Marketing & Ventes', href: '/dashboard/orders' },
-              { label: 'Codes Promo' },
+              { label: "Marketing & Ventes", href: "/dashboard/orders" },
+              { label: "Codes Promo" },
             ]}
           />
         </div>
@@ -552,7 +648,7 @@ export default function DashboardCouponsPage() {
             onClick={() => {
               setEditingCouponId(null);
               setSelectedTargetIds([]);
-              setArticleSearchQuery('');
+              setArticleSearchQuery("");
               setShowModal(true);
             }}
             variant="gold"
@@ -572,16 +668,20 @@ export default function DashboardCouponsPage() {
           </div>
           <div>
             <h3 className="text-xs font-black uppercase tracking-wider text-neutral-900">
-              Seuil de Livraison Gratuite & Frais Standards (Storefront / Panier)
+              Seuil de Livraison Gratuite & Frais Standards (Storefront /
+              Panier)
             </h3>
             <p className="text-[11px] text-neutral-500 mt-0.5">
-              Définit le montant minimum de commande qui affiche « Plus que X TND pour débloquer la livraison gratuite » dans le panier.
+              Définit le montant minimum de commande qui affiche « Plus que X
+              TND pour débloquer la livraison gratuite » dans le panier.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5 bg-[#F8F9FA] px-3 py-1.5 rounded-xl border border-neutral-200 text-xs">
-            <span className="font-semibold text-neutral-600">Seuil gratuit :</span>
+            <span className="font-semibold text-neutral-600">
+              Seuil gratuit :
+            </span>
             <input
               type="number"
               min="0"
@@ -592,7 +692,9 @@ export default function DashboardCouponsPage() {
             <span className="font-bold text-neutral-500">TND</span>
           </div>
           <div className="flex items-center gap-1.5 bg-[#F8F9FA] px-3 py-1.5 rounded-xl border border-neutral-200 text-xs">
-            <span className="font-semibold text-neutral-600">Frais livraison :</span>
+            <span className="font-semibold text-neutral-600">
+              Frais livraison :
+            </span>
             <input
               type="number"
               min="0"
@@ -609,7 +711,7 @@ export default function DashboardCouponsPage() {
             disabled={savingShipping}
             className="text-xs px-4 py-2"
           >
-            {savingShipping ? 'Enregistrement...' : 'Appliquer'}
+            {savingShipping ? "Enregistrement..." : "Appliquer"}
           </Button>
         </div>
       </div>
@@ -635,7 +737,9 @@ export default function DashboardCouponsPage() {
           <div className="text-2xl font-black text-emerald-900 font-heading">
             {stats.active}
           </div>
-          <div className="text-[11px] text-emerald-600 font-medium">Valides au checkout</div>
+          <div className="text-[11px] text-emerald-600 font-medium">
+            Valides au checkout
+          </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-1">
@@ -646,7 +750,9 @@ export default function DashboardCouponsPage() {
           <div className="text-2xl font-black text-neutral-900 font-heading">
             {stats.totalUsages}
           </div>
-          <div className="text-[11px] text-neutral-500">Commandes bénéficiaires</div>
+          <div className="text-[11px] text-neutral-500">
+            Commandes bénéficiaires
+          </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-1">
@@ -657,7 +763,9 @@ export default function DashboardCouponsPage() {
           <div className="text-2xl font-black text-amber-900 font-heading">
             {stats.percentageCount}
           </div>
-          <div className="text-[11px] text-amber-600 font-medium">Bons de réduction directe</div>
+          <div className="text-[11px] text-amber-600 font-medium">
+            Bons de réduction directe
+          </div>
         </div>
       </div>
 
@@ -669,19 +777,25 @@ export default function DashboardCouponsPage() {
         enableMultiSelect={true}
         selectedKeys={selectedCouponIds}
         onSelectionChange={setSelectedCouponIds}
-        onBulkDelete={canDeleteCoupon ? (keys) => setBulkDeleteCouponIds(keys) : undefined}
+        onBulkDelete={
+          canDeleteCoupon ? (keys) => setBulkDeleteCouponIds(keys) : undefined
+        }
         renderBulkActions={() => (
           <>
             <button
               type="button"
-              onClick={() => handleBulkCouponPatch({ isActive: true }, 'activé(s)')}
+              onClick={() =>
+                handleBulkCouponPatch({ isActive: true }, "activé(s)")
+              }
               className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition cursor-pointer"
             >
               Activer
             </button>
             <button
               type="button"
-              onClick={() => handleBulkCouponPatch({ isActive: false }, 'désactivé(s)')}
+              onClick={() =>
+                handleBulkCouponPatch({ isActive: false }, "désactivé(s)")
+              }
               className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 text-xs font-semibold transition cursor-pointer"
             >
               Désactiver
@@ -689,8 +803,8 @@ export default function DashboardCouponsPage() {
           </>
         )}
         searchPlaceholder="Rechercher par code promo, description..."
-        searchKeys={['code', 'description', 'type']}
-        supportedModes={['table', 'list', 'matrix']}
+        searchKeys={["code", "description", "type"]}
+        supportedModes={["table", "list", "matrix"]}
         defaultMode="table"
         isLoading={isLoading}
         onRefresh={fetchCoupons}
@@ -711,10 +825,13 @@ export default function DashboardCouponsPage() {
               </span>
               <div>
                 <span className="font-heading font-black text-lg text-neutral-900 block">
-                  {editingCouponId ? 'Modifier le Code Promo' : 'Nouveau Code Promo & Rabais Commercial'}
+                  {editingCouponId
+                    ? "Modifier le Code Promo"
+                    : "Nouveau Code Promo & Rabais Commercial"}
                 </span>
                 <span className="text-xs text-neutral-500">
-                  Définissez la réduction, la période de validité et la cible d’éligibilité
+                  Définissez la réduction, la période de validité et la cible
+                  d’éligibilité
                 </span>
               </div>
             </div>
@@ -736,7 +853,11 @@ export default function DashboardCouponsPage() {
                 disabled={creating || !formData.code.trim()}
                 className="text-xs"
               >
-                {creating ? 'Enregistrement...' : editingCouponId ? 'Enregistrer les modifications' : 'Créer et activer le Coupon'}
+                {creating
+                  ? "Enregistrement..."
+                  : editingCouponId
+                    ? "Enregistrer les modifications"
+                    : "Créer et activer le Coupon"}
               </Button>
             </div>
           }
@@ -755,7 +876,12 @@ export default function DashboardCouponsPage() {
                       type="text"
                       required
                       value={formData.code}
-                      onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          code: e.target.value.toUpperCase(),
+                        })
+                      }
                       placeholder="EX: FETE15"
                       className="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono uppercase focus:outline-none focus:border-neutral-950 text-xs font-bold bg-white text-neutral-900"
                     />
@@ -768,7 +894,12 @@ export default function DashboardCouponsPage() {
                     <input
                       type="text"
                       value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          description: e.target.value,
+                        })
+                      }
                       placeholder="Ex: 15% de remise"
                       className="w-full px-3 py-2 rounded-xl border border-neutral-200 focus:outline-none focus:border-neutral-950 text-xs bg-white text-neutral-900"
                     />
@@ -785,24 +916,46 @@ export default function DashboardCouponsPage() {
                       <Select
                         label="Type"
                         value={formData.type}
-                        onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            type: e.target.value as any,
+                          })
+                        }
                         options={[
-                          { label: 'Pourcentage (%)', value: 'PERCENTAGE', badge: '%' },
-                          { label: 'Montant Fixe (TND)', value: 'FIXED_AMOUNT', badge: 'DT' },
-                          { label: 'Livraison Offerte', value: 'FREE_SHIPPING', badge: 'GRATUIT' },
+                          {
+                            label: "Pourcentage (%)",
+                            value: "PERCENTAGE",
+                            badge: "%",
+                          },
+                          {
+                            label: "Montant Fixe (TND)",
+                            value: "FIXED_AMOUNT",
+                            badge: "DT",
+                          },
+                          {
+                            label: "Livraison Offerte",
+                            value: "FREE_SHIPPING",
+                            badge: "GRATUIT",
+                          },
                         ]}
                       />
                     </div>
 
                     <div>
                       <label className="block text-neutral-700 font-bold text-[10px] uppercase tracking-wider mb-1">
-                        Valeur {formData.type === 'PERCENTAGE' ? '(%)' : '(DT)'}
+                        Valeur {formData.type === "PERCENTAGE" ? "(%)" : "(DT)"}
                       </label>
                       <input
                         type="number"
                         min="0"
                         value={formData.value}
-                        onChange={(e) => setFormData({ ...formData, value: Number(e.target.value) })}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            value: Number(e.target.value),
+                          })
+                        }
                         className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-200 font-mono text-xs bg-white font-bold text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                       />
                     </div>
@@ -814,8 +967,15 @@ export default function DashboardCouponsPage() {
                       <input
                         type="number"
                         min="0"
-                        value={formData.maxDiscount || ''}
-                        onChange={(e) => setFormData({ ...formData, maxDiscount: e.target.value ? Number(e.target.value) : 100 })}
+                        value={formData.maxDiscount || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            maxDiscount: e.target.value
+                              ? Number(e.target.value)
+                              : 100,
+                          })
+                        }
                         placeholder="Illimité"
                         className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-200 font-mono text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                       />
@@ -835,11 +995,17 @@ export default function DashboardCouponsPage() {
                         type="button"
                         onClick={() => {
                           const now = new Date();
-                          const pad = (n: number) => String(n).padStart(2, '0');
+                          const pad = (n: number) => String(n).padStart(2, "0");
                           const nowStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-                          const end30 = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+                          const end30 = new Date(
+                            now.getTime() + 30 * 24 * 3600 * 1000,
+                          );
                           const end30Str = `${end30.getFullYear()}-${pad(end30.getMonth() + 1)}-${pad(end30.getDate())}T23:59`;
-                          setFormData({ ...formData, startDate: nowStr, endDate: end30Str });
+                          setFormData({
+                            ...formData,
+                            startDate: nowStr,
+                            endDate: end30Str,
+                          });
                         }}
                         className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 font-semibold cursor-pointer shadow-2xs"
                       >
@@ -849,11 +1015,17 @@ export default function DashboardCouponsPage() {
                         type="button"
                         onClick={() => {
                           const now = new Date();
-                          const pad = (n: number) => String(n).padStart(2, '0');
+                          const pad = (n: number) => String(n).padStart(2, "0");
                           const nowStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-                          const end90 = new Date(now.getTime() + 90 * 24 * 3600 * 1000);
+                          const end90 = new Date(
+                            now.getTime() + 90 * 24 * 3600 * 1000,
+                          );
                           const end90Str = `${end90.getFullYear()}-${pad(end90.getMonth() + 1)}-${pad(end90.getDate())}T23:59`;
-                          setFormData({ ...formData, startDate: nowStr, endDate: end90Str });
+                          setFormData({
+                            ...formData,
+                            startDate: nowStr,
+                            endDate: end90Str,
+                          });
                         }}
                         className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 font-semibold cursor-pointer shadow-2xs"
                       >
@@ -863,9 +1035,13 @@ export default function DashboardCouponsPage() {
                         type="button"
                         onClick={() => {
                           const now = new Date();
-                          const pad = (n: number) => String(n).padStart(2, '0');
+                          const pad = (n: number) => String(n).padStart(2, "0");
                           const nowStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-                          setFormData({ ...formData, startDate: nowStr, endDate: '' });
+                          setFormData({
+                            ...formData,
+                            startDate: nowStr,
+                            endDate: "",
+                          });
                         }}
                         className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 font-semibold cursor-pointer shadow-2xs"
                       >
@@ -882,7 +1058,12 @@ export default function DashboardCouponsPage() {
                       <input
                         type="datetime-local"
                         value={formData.startDate}
-                        onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            startDate: e.target.value,
+                          })
+                        }
                         className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-200 font-mono text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                       />
                     </div>
@@ -894,7 +1075,9 @@ export default function DashboardCouponsPage() {
                         type="datetime-local"
                         value={formData.endDate}
                         min={formData.startDate}
-                        onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({ ...formData, endDate: e.target.value })
+                        }
                         placeholder="Laisser vide si permanent"
                         className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-200 font-mono text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                       />
@@ -916,27 +1099,64 @@ export default function DashboardCouponsPage() {
                     <Select
                       label="Critère de Ciblage *"
                       value={formData.targetType}
-                      onChange={(e) => setFormData({ ...formData, targetType: e.target.value as any })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          targetType: e.target.value as any,
+                        })
+                      }
                       options={[
-                        { label: 'Tout le panier (Aucune restriction)', value: 'ALL' },
-                        { label: 'Par Article spécifique', value: 'ARTICLE', description: 'Cibler un produit du catalogue' },
-                        { label: 'Par Rayon / Catégorie', value: 'CATEGORY', description: 'Cibler une famille d’articles' },
-                        { label: 'Par Marque / Fabricant', value: 'BRAND', description: 'Cibler les produits d’une marque' },
-                        { label: 'Par Montant Total Panier (Seuil min)', value: 'CART_TOTAL' },
-                        { label: 'Par Quantité Minimale d’Articles', value: 'QUANTITY', description: 'Exige un quota d’exemplaires' },
-                        { label: 'Par Client Spécifique (VIP)', value: 'CUSTOMER', description: 'Restreint à un client donné' },
+                        {
+                          label: "Tout le panier (Aucune restriction)",
+                          value: "ALL",
+                        },
+                        {
+                          label: "Par Article spécifique",
+                          value: "ARTICLE",
+                          description: "Cibler un produit du catalogue",
+                        },
+                        {
+                          label: "Par Rayon / Catégorie",
+                          value: "CATEGORY",
+                          description: "Cibler une famille d’articles",
+                        },
+                        {
+                          label: "Par Marque / Fabricant",
+                          value: "BRAND",
+                          description: "Cibler les produits d’une marque",
+                        },
+                        {
+                          label: "Par Montant Total Panier (Seuil min)",
+                          value: "CART_TOTAL",
+                        },
+                        {
+                          label: "Par Quantité Minimale d’Articles",
+                          value: "QUANTITY",
+                          description: "Exige un quota d’exemplaires",
+                        },
+                        {
+                          label: "Par Client Spécifique (VIP)",
+                          value: "CUSTOMER",
+                          description: "Restreint à un client donné",
+                        },
                       ]}
                     />
 
-                    {formData.targetType === 'ALL' ? (
+                    {formData.targetType === "ALL" ? (
                       <div className="p-2.5 bg-white rounded-lg border border-neutral-200 text-neutral-500 text-xs italic">
-                        Applicable sur l’intégralité de la commande sans restriction d&apos;article.
+                        Applicable sur l’intégralité de la commande sans
+                        restriction d&apos;article.
                       </div>
-                    ) : formData.targetType === 'CATEGORY' ? (
+                    ) : formData.targetType === "CATEGORY" ? (
                       <Select
                         label="Sélectionnez le Rayon / Catégorie (avec articles)"
                         value={formData.targetValue}
-                        onChange={(e) => setFormData({ ...formData, targetValue: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            targetValue: e.target.value,
+                          })
+                        }
                         placeholder="Choisir une catégorie..."
                         searchable={true}
                         options={realCategories.map((c) => ({
@@ -944,22 +1164,30 @@ export default function DashboardCouponsPage() {
                           value: c.id,
                         }))}
                       />
-                    ) : formData.targetType === 'BRAND' ? (
+                    ) : formData.targetType === "BRAND" ? (
                       <Select
                         label="Sélectionnez la Marque Officielle"
                         value={formData.targetValue}
-                        onChange={(e) => setFormData({ ...formData, targetValue: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            targetValue: e.target.value,
+                          })
+                        }
                         placeholder="Choisir une marque..."
                         options={realBrands.map((b) => ({
                           label: b.name,
                           value: b.id,
                         }))}
                       />
-                    ) : formData.targetType === 'ARTICLE' || formData.targetType === 'QUANTITY' ? (
+                    ) : formData.targetType === "ARTICLE" ||
+                      formData.targetType === "QUANTITY" ? (
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between">
                           <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-700">
-                            Articles Ciblés ({selectedTargetIds.length} sélectionné{selectedTargetIds.length > 1 ? 's' : ''})
+                            Articles Ciblés ({selectedTargetIds.length}{" "}
+                            sélectionné{selectedTargetIds.length > 1 ? "s" : ""}
+                            )
                           </label>
                           {selectedTargetIds.length > 0 && (
                             <button
@@ -977,7 +1205,9 @@ export default function DashboardCouponsPage() {
                           <input
                             type="text"
                             value={articleSearchQuery}
-                            onChange={(e) => setArticleSearchQuery(e.target.value)}
+                            onChange={(e) =>
+                              setArticleSearchQuery(e.target.value)
+                            }
                             placeholder="Rechercher un article par nom, SKU..."
                             className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                           />
@@ -990,26 +1220,33 @@ export default function DashboardCouponsPage() {
                             </div>
                           ) : (
                             filteredArticles.map((art) => {
-                              const checked = selectedTargetIds.includes(art.id);
+                              const checked = selectedTargetIds.includes(
+                                art.id,
+                              );
                               return (
                                 <label
                                   key={art.id}
                                   className={cn(
-                                    'flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition',
-                                    checked ? 'bg-amber-50/80 font-bold text-neutral-950' : 'hover:bg-neutral-50 text-neutral-700'
+                                    "flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition",
+                                    checked
+                                      ? "bg-amber-50/80 font-bold text-neutral-950"
+                                      : "hover:bg-neutral-50 text-neutral-700",
                                   )}
                                 >
                                   <span className="flex items-center gap-2 min-w-0">
                                     <input
                                       type="checkbox"
                                       checked={checked}
-                                      onChange={() => toggleArticleTarget(art.id)}
+                                      onChange={() =>
+                                        toggleArticleTarget(art.id)
+                                      }
                                       className="w-3.5 h-3.5 rounded border-neutral-300 text-neutral-950 shrink-0 cursor-pointer"
                                     />
                                     <span className="truncate">{art.name}</span>
                                   </span>
                                   <span className="text-[10px] font-mono text-neutral-500 shrink-0">
-                                    {art.sku} • {formatTndCurrency(art.sellingPrice)}
+                                    {art.sku} •{" "}
+                                    {formatTndCurrency(art.sellingPrice)}
                                   </span>
                                 </label>
                               );
@@ -1017,7 +1254,7 @@ export default function DashboardCouponsPage() {
                           )}
                         </div>
 
-                        {formData.targetType === 'QUANTITY' && (
+                        {formData.targetType === "QUANTITY" && (
                           <div className="flex items-center gap-2 pt-1.5 border-t border-neutral-200/70">
                             <span className="text-[11px] text-neutral-600 font-bold shrink-0">
                               Quantité min. requise :
@@ -1026,26 +1263,39 @@ export default function DashboardCouponsPage() {
                               type="number"
                               min="1"
                               value={minQuantityArticle}
-                              onChange={(e) => setMinQuantityArticle(Math.max(1, Number(e.target.value)))}
+                              onChange={(e) =>
+                                setMinQuantityArticle(
+                                  Math.max(1, Number(e.target.value)),
+                                )
+                              }
                               className="w-20 px-2.5 py-1 rounded-lg border border-neutral-200 bg-white font-mono text-xs font-bold"
                             />
-                            <span className="text-[11px] text-neutral-400 font-medium">unités</span>
+                            <span className="text-[11px] text-neutral-400 font-medium">
+                              unités
+                            </span>
                           </div>
                         )}
                       </div>
                     ) : (
                       <div>
                         <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                          {formData.targetType === 'CART_TOTAL' ? 'Montant minimum requis (DT)' : 'Email du Client VIP'}
+                          {formData.targetType === "CART_TOTAL"
+                            ? "Montant minimum requis (DT)"
+                            : "Email du Client VIP"}
                         </label>
                         <input
                           type="text"
                           value={formData.targetValue}
-                          onChange={(e) => setFormData({ ...formData, targetValue: e.target.value })}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              targetValue: e.target.value,
+                            })
+                          }
                           placeholder={
-                            formData.targetType === 'CART_TOTAL'
-                              ? 'Ex: 350.000'
-                              : 'Ex: client.vip@royal.com.tn'
+                            formData.targetType === "CART_TOTAL"
+                              ? "Ex: 350.000"
+                              : "Ex: client.vip@royalelectro.tn"
                           }
                           className="w-full px-3 py-2 rounded-xl border border-neutral-200 bg-white text-xs text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                         />
@@ -1064,7 +1314,12 @@ export default function DashboardCouponsPage() {
                       type="number"
                       min="0"
                       value={formData.minOrderAmount}
-                      onChange={(e) => setFormData({ ...formData, minOrderAmount: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          minOrderAmount: Number(e.target.value),
+                        })
+                      }
                       className="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs bg-white text-neutral-900"
                     />
                   </div>
@@ -1077,7 +1332,12 @@ export default function DashboardCouponsPage() {
                       type="number"
                       min="1"
                       value={formData.usageLimit}
-                      onChange={(e) => setFormData({ ...formData, usageLimit: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          usageLimit: Number(e.target.value),
+                        })
+                      }
                       className="w-full px-3 py-2 rounded-xl border border-neutral-200 font-mono text-xs bg-white text-neutral-900"
                     />
                   </div>
@@ -1086,7 +1346,9 @@ export default function DashboardCouponsPage() {
                     <Toggle
                       label="Statut"
                       checked={formData.isActive}
-                      onChange={(val) => setFormData({ ...formData, isActive: val })}
+                      onChange={(val) =>
+                        setFormData({ ...formData, isActive: val })
+                      }
                       activeLabel="Actif"
                       inactiveLabel="Inactif"
                     />

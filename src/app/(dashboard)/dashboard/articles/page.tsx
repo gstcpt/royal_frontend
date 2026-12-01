@@ -3113,7 +3113,7 @@ export default function DashboardArticlesPage() {
                     Aperçu dans les résultats de recherche Google
                   </div>
                   <div className="text-xs font-mono text-[#1a0dab] truncate">
-                    https://royal.com.tn/products/{formData.slug || 'nom-produit'}
+                    https://royalelectro.tn/products/{formData.slug || 'nom-produit'}
                   </div>
                   <div className="font-semibold text-sm text-[#1a0dab] hover:underline cursor-pointer">
                     {formData.metaTitle || formData.name || 'Titre du produit'}

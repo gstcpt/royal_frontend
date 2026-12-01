@@ -118,7 +118,7 @@ export default function ContactsPage() {
           list.map((c: any) => ({
             id: c.id,
             fullName: c.fullName,
-            email: c.email || `${c.phone || c.id}@client.royal.com.tn`,
+            email: c.email || `${c.phone || c.id}@client.royalelectro.tn`,
             phone: c.phone || undefined,
             subject: c.subject,
             message: c.message,
@@ -257,7 +257,7 @@ export default function ContactsPage() {
   const handleOpenDiscussion = (disc: ContactDiscussion) => {
     setActiveDiscussionEmail(disc.email);
     setReplyText('');
-    const hasRealEmail = disc.email && !disc.email.endsWith('@client.royal.com.tn');
+    const hasRealEmail = disc.email && !disc.email.endsWith('@client.royalelectro.tn');
     setReplyRecipientEmail(hasRealEmail ? disc.email : '');
     setSendReplyByEmail(Boolean(hasRealEmail));
     const unreadMsgs = disc.messages.filter((m) => !m.isRead);

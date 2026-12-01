@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from "react";
 import {
   Share2,
   Copy,
@@ -9,11 +9,11 @@ import {
   Send,
   Mail,
   ExternalLink,
-} from 'lucide-react';
-import { Modal } from '@/components/ui/modal';
-import { getSafeImageUrl } from '@/lib/cart-session';
-import { formatTndCurrency } from '@/lib/utils';
-import { useI18nStore } from '@/stores/i18n.store';
+} from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { getSafeImageUrl } from "@/lib/cart-session";
+import { formatTndCurrency } from "@/lib/utils";
+import { useI18nStore } from "@/stores/i18n.store";
 
 export interface ShareProductInfo {
   id: string;
@@ -41,11 +41,11 @@ export function ShareProductModal({
   const [copiedMessengerNotice, setCopiedMessengerNotice] = useState(false);
 
   const shareUrl = useMemo(() => {
-    if (!product) return '';
+    if (!product) return "";
     const origin =
-      typeof window !== 'undefined'
+      typeof window !== "undefined"
         ? window.location.origin
-        : 'https://royal.com.tn';
+        : "https://royalelectro.tn";
     return `${origin}/articles/${product.slug}`;
   }, [product]);
 
@@ -58,8 +58,9 @@ export function ShareProductModal({
       ? Number(product.discountPrice)
       : Number(product.sellingPrice);
 
-  const displayName = locale === 'ar' && product.nameAr ? product.nameAr : product.name;
-  const shareText = `${displayName}${product.sku ? ` (SKU: ${product.sku})` : ''} — ${formatTndCurrency(activePrice)}`;
+  const displayName =
+    locale === "ar" && product.nameAr ? product.nameAr : product.name;
+  const shareText = `${displayName}${product.sku ? ` (SKU: ${product.sku})` : ""} — ${formatTndCurrency(activePrice)}`;
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedText = encodeURIComponent(`${shareText}\n${shareUrl}`);
 
@@ -79,7 +80,7 @@ export function ShareProductModal({
   };
 
   const handleNativeShare = async () => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
+    if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
           title: product.name,
@@ -96,7 +97,7 @@ export function ShareProductModal({
 
   const handleMessengerShare = async () => {
     await handleCopy(true);
-    if (typeof navigator !== 'undefined' && navigator.share) {
+    if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
           title: product.name,
@@ -109,31 +110,33 @@ export function ShareProductModal({
       }
     }
     const isMobile =
-      typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      typeof navigator !== "undefined" &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const targetUrl = isMobile
       ? `fb-messenger://share/?link=${encodedUrl}`
       : `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodeURIComponent(shareText)}`;
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={t('share_modal.title')}
+      title={t("share_modal.title")}
       subtitle={product.sku ? `SKU ${product.sku}` : undefined}
       icon={<Share2 className="w-5 h-5" />}
       size="md"
       footer={
         <div className="flex items-center justify-between gap-2 w-full">
-          {typeof navigator !== 'undefined' && typeof (navigator as any).share === 'function' ? (
+          {typeof navigator !== "undefined" &&
+          typeof (navigator as any).share === "function" ? (
             <button
               type="button"
               onClick={handleNativeShare}
               className="px-4 py-2 rounded-full bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span>{t('share_modal.device_share')}</span>
+              <span>{t("share_modal.device_share")}</span>
             </button>
           ) : (
             <span />
@@ -143,7 +146,7 @@ export function ShareProductModal({
             onClick={onClose}
             className="px-4 py-2 rounded-full border border-[var(--royal-border)] bg-[var(--royal-card)] text-xs font-semibold text-[var(--royal-ink)] hover:bg-[var(--royal-silver-light)] cursor-pointer transition"
           >
-            {t('share_modal.close')}
+            {t("share_modal.close")}
           </button>
         </div>
       }
@@ -160,8 +163,10 @@ export function ShareProductModal({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--royal-primary)]">
-              <span>{product.brand?.name || 'Royal'}</span>
-              {product.sku && <span className="font-mono">• {product.sku}</span>}
+              <span>{product.brand?.name || "Royal"}</span>
+              {product.sku && (
+                <span className="font-mono">• {product.sku}</span>
+              )}
             </div>
             <h4 className="font-heading font-bold text-sm text-[var(--royal-ink)] line-clamp-2 mt-0.5">
               {displayName}
@@ -175,7 +180,7 @@ export function ShareProductModal({
         {/* Direct Link Copy Bar */}
         <div className="space-y-1.5">
           <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-            {t('share_modal.direct_link')}
+            {t("share_modal.direct_link")}
           </label>
           <div className="flex items-center gap-2 p-1.5 rounded-xl bg-[var(--royal-bg)] border border-[var(--royal-border)]">
             <input
@@ -190,8 +195,14 @@ export function ShareProductModal({
               onClick={() => handleCopy(false)}
               className="px-3.5 py-2 rounded-lg bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer"
             >
-              {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedLink ? t('share_modal.copied') : t('share_modal.copy')}</span>
+              {copiedLink ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {copiedLink ? t("share_modal.copied") : t("share_modal.copy")}
+              </span>
             </button>
           </div>
         </div>
@@ -199,7 +210,7 @@ export function ShareProductModal({
         {/* Social Channels */}
         <div className="space-y-2">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            {t('share_modal.share_via')}
+            {t("share_modal.share_via")}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <a
@@ -246,7 +257,7 @@ export function ShareProductModal({
               className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-[var(--royal-border)] bg-[var(--royal-card)] hover:bg-[var(--royal-gold-light)] text-[var(--royal-ink)] text-xs font-bold transition"
             >
               <Mail className="w-4 h-4 text-[var(--royal-primary)] shrink-0" />
-              <span>{t('share_modal.email_label')}</span>
+              <span>{t("share_modal.email_label")}</span>
             </a>
 
             <button
@@ -254,13 +265,21 @@ export function ShareProductModal({
               onClick={() => handleCopy(false)}
               className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-[var(--royal-primary)]/40 bg-[var(--royal-gold-light)] hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] text-[var(--royal-gold-dark)] text-xs font-bold transition cursor-pointer"
             >
-              {copiedLink ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
-              <span>{copiedLink ? t('share_modal.copied') : t('share_modal.copy_link')}</span>
+              {copiedLink ? (
+                <Check className="w-4 h-4 shrink-0" />
+              ) : (
+                <Copy className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {copiedLink
+                  ? t("share_modal.copied")
+                  : t("share_modal.copy_link")}
+              </span>
             </button>
           </div>
           {copiedMessengerNotice && (
             <p className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 font-medium">
-              {t('share_modal.messenger_note')}
+              {t("share_modal.messenger_note")}
             </p>
           )}
         </div>
