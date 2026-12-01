@@ -94,6 +94,7 @@
   html, body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
+    overflow-x: clip;
   }
   button, input, select, textarea, optgroup {
     font-family: inherit;
