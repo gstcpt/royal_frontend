@@ -12,13 +12,13 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col min-h-screen bg-[var(--royal-bg)] text-[var(--royal-ink)] font-sans selection:bg-[var(--royal-primary)] selection:text-[var(--royal-primary-text)]">
+    <div className="flex flex-col min-h-screen overflow-x-clip bg-[var(--royal-bg)] text-[var(--royal-ink)] font-sans selection:bg-[var(--royal-primary)] selection:text-[var(--royal-primary-text)]">
       <CmsGlobalCodeInjector />
       {/* Luxury Storefront Sticky Header */}
       <StorefrontHeader />
 
       {/* Main Page Content (with dynamic maintenance guard) */}
-      <main className="flex-1 w-full">
+      <main className="flex-1 w-full overflow-x-clip">
         <MaintenanceGate>{children}</MaintenanceGate>
       </main>
 
