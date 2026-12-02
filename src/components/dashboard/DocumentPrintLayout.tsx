@@ -173,8 +173,14 @@ export function DocumentPrintFooter({
         data-footer-code={docCode}
       >
         {showQr && (
-          <div className="flex flex-col items-center gap-1.5">
-            <RealQrCode value={resolvedQrValue} size={76} alt={`QR ${reference}`} />
+          <div className="flex flex-col items-center gap-2 py-1">
+            <div className="p-2.5 rounded-xl bg-white border border-slate-200 inline-flex items-center justify-center">
+              <RealQrCode
+                value={resolvedQrValue}
+                size={paperFormat === '58mm' ? 124 : 144}
+                alt={`QR ${reference}`}
+              />
+            </div>
             <div className="font-mono font-bold text-[var(--royal-ink,#1D232E)]">{reference}</div>
             <div className="text-[9px] text-slate-500 leading-tight">
               Scannez pour voir votre ticket &amp; gagner des points fidélité
@@ -212,8 +218,8 @@ export function DocumentPrintFooter({
       </div>
 
       {showQr && (
-        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white border border-[var(--royal-border,#E6E1D6)] shrink-0">
-          <RealQrCode value={resolvedQrValue} size={52} alt={`QR ${reference}`} />
+        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-[var(--royal-border,#E6E1D6)] shrink-0">
+          <RealQrCode value={resolvedQrValue} size={84} alt={`QR ${reference}`} />
           <div className="text-[10px] leading-tight font-mono">
             <div className="font-bold text-[var(--royal-ink,#1D232E)]">{reference}</div>
             <div className="text-slate-500">Scannable ({paperFormat})</div>

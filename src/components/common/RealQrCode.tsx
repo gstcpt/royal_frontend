@@ -25,11 +25,11 @@ export function RealQrCode({
       return;
     }
     QRCode.toDataURL(value, {
-      width: Math.max(size * 2, 160),
-      margin: 1,
-      errorCorrectionLevel: 'M',
+      width: Math.max(size * 3, 280),
+      margin: 3,
+      errorCorrectionLevel: 'L',
       color: {
-        dark: '#1D232E',
+        dark: '#000000',
         light: '#FFFFFF',
       },
     })
@@ -59,8 +59,8 @@ export function RealQrCode({
       alt={alt}
       width={size}
       height={size}
-      style={{ width: size, height: size }}
-      className={`rounded-md bg-white border border-[var(--royal-border,#E6E1D6)] shrink-0 ${className}`}
+      style={{ width: size, height: size, imageRendering: 'pixelated' }}
+      className={`rounded-md bg-white shrink-0 ${className}`}
     />
   );
 }
