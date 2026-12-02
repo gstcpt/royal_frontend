@@ -60,6 +60,9 @@ export default function StockOutPage() {
   const [selectedStockOutIds, setSelectedStockOutIds] = useState<string[]>([]);
   const [bulkDeleteStockOutIds, setBulkDeleteStockOutIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [stockDeductionMode, setStockDeductionMode] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC');
+  const [lowStockDefaultAlert, setLowStockDefaultAlert] = useState<string>('10');
+  const [savingStockCfg, setSavingStockCfg] = useState(false);
 
   // Create modal state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -75,11 +78,19 @@ export default function StockOutPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cfgRes, whRes, rawProds] = await Promise.all([
+      const [cfgRes, whRes, rawProds, genRes] = await Promise.all([
         fetchApi('/storefront-cms/sys-config/stockOuts').catch(() => null),
         fetchApi('/warehouses').catch(() => []),
         fetchAllPaginated<any>('/products?status=ACTIVE', 200).then((r) => r.items).catch(() => []),
+        fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null),
       ]);
+      const genVal = genRes?.value || genRes?.data?.value || {};
+      if (genVal?.stockDeductionMode === 'MANUAL' || genVal?.stockDeductionMode === 'AUTOMATIC') {
+        setStockDeductionMode(genVal.stockDeductionMode);
+      }
+      if (genVal?.lowStockDefaultAlert !== undefined) {
+        setLowStockDefaultAlert(String(genVal.lowStockDefaultAlert));
+      }
 
       const cfgList = cfgRes?.value || cfgRes?.data?.value || [];
       setStockOuts(Array.isArray(cfgList) ? cfgList : []);
@@ -500,6 +511,66 @@ export default function StockOutPage() {
           <Plus className="w-4 h-4" />
           <span>Nouveau Bon de Sortie (BS)</span>
         </Button>
+      </div>
+
+      {/* Paramètres Sorties de Stock (Classés depuis Paramètres Généraux) */}
+      <div className="bg-white rounded-2xl border border-[#E6E1D6] shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
+        <div>
+          <div className="text-xs font-extrabold text-[#1D232E]">
+            Paramètres Sorties de Stock &amp; Déstockage
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Automatique : génère un Bon de Sortie dès la confirmation/livraison ou vente POS. Manuel : confirmation à la clôture de caisse.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            value={stockDeductionMode}
+            onChange={(e) => setStockDeductionMode(e.target.value as 'AUTOMATIC' | 'MANUAL')}
+            className="px-3 py-1.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4] text-xs font-bold text-[#1D232E]"
+          >
+            <option value="AUTOMATIC">Automatique (Auto Bon de Sortie)</option>
+            <option value="MANUAL">Manuel (Validation Clôture POS)</option>
+          </select>
+          <input
+            type="number"
+            min="1"
+            value={lowStockDefaultAlert}
+            onChange={(e) => setLowStockDefaultAlert(e.target.value)}
+            title="Seuil alerte stock bas"
+            className="w-20 px-2.5 py-1.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4] font-mono text-xs font-bold text-[#1D232E]"
+          />
+          <Button
+            type="button"
+            variant="gold"
+            size="sm"
+            disabled={savingStockCfg}
+            onClick={async () => {
+              setSavingStockCfg(true);
+              try {
+                const gRes = await fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null);
+                const existing = gRes?.value || gRes?.data?.value || {};
+                await fetchApi('/storefront-cms/sys-config/generalSettings', {
+                  method: 'PUT',
+                  body: JSON.stringify({
+                    value: {
+                      ...existing,
+                      stockDeductionMode,
+                      lowStockDefaultAlert: Math.max(1, Number(lowStockDefaultAlert || 10)),
+                    },
+                  }),
+                });
+                setFeedbackMessage({ text: 'Paramètres de sortie de stock sauvegardés.', type: 'success' });
+              } catch (err: any) {
+                setFeedbackMessage({ text: err?.message || 'Erreur lors de la sauvegarde.', type: 'error' });
+              } finally {
+                setSavingStockCfg(false);
+              }
+            }}
+          >
+            <span>{savingStockCfg ? '...' : 'Enregistrer'}</span>
+          </Button>
+        </div>
       </div>
 
       {/* 2. 4 KPIs Master Grid */}

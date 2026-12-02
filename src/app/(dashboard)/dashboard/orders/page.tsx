@@ -25,6 +25,7 @@ import { Select } from '@/components/ui/select';
 import { fetchApi, fetchAllPaginated } from '@/lib/api';
 import { cn, formatTndCurrency } from '@/lib/utils';
 import { EmailTemplateComposer, EmailComposerLocale } from '@/components/dashboard/EmailTemplateComposer';
+import { useAuthStore } from '@/stores/auth.store';
 
 export interface OrderItemProduct {
   id: string;
@@ -58,6 +59,7 @@ export interface OrderMasterItem {
   createdAt: string;
   items: OrderItemProduct[];
   notes?: string | null;
+  pendingEdit?: any;
 }
 
 const ORDER_STATUS_OPTIONS = [
@@ -115,6 +117,7 @@ function mapOrderFromApi(o: any): OrderMasterItem {
     totalAmount: Number(o.totalAmount || 0),
     createdAt: o.createdAt || new Date().toISOString(),
     notes: o.notes || null,
+    pendingEdit: o.guestData?.pendingEdit || null,
     items: Array.isArray(o.items)
       ? o.items.map((it: any) => ({
           id: it.id,
@@ -131,7 +134,12 @@ function mapOrderFromApi(o: any): OrderMasterItem {
 }
 
 export default function DashboardOrdersPage() {
+  const { user } = useAuthStore();
+  const isHighRanked = Boolean(
+    Array.isArray(user?.roles) && (user.roles.includes('ROOT') || user.roles.includes('SUPER_ADMIN')),
+  );
   const [orders, setOrders] = useState<OrderMasterItem[]>([]);
+  const [channelFilter, setChannelFilter] = useState<'ALL' | 'ONLINE' | 'POS'>('ALL');
   const [isLoading, setIsLoading] = useState(true);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
@@ -180,12 +188,16 @@ export default function DashboardOrdersPage() {
         method: 'POST',
         body: JSON.stringify({ ids: selectedOrderIds, action: 'STATUS', status }),
       });
-      const updatedCount = res?.updatedCount ?? res?.data?.updatedCount ?? selectedOrderIds.length;
-      const failedCount = res?.failedCount ?? res?.data?.failedCount ?? 0;
-      showFeedback(
-        failedCount > 0 && updatedCount === 0 ? 'error' : 'success',
-        `${updatedCount} commande(s) passée(s) en ${status}${failedCount > 0 ? ` (${failedCount} transition non autorisée)` : ''}.`
-      );
+      if (res?.pendingApproval) {
+        showFeedback('success', 'Modification enregistrée en attente de validation par un responsable (ROOT / Super Admin).');
+      } else {
+        const updatedCount = res?.updated ?? res?.updatedCount ?? selectedOrderIds.length;
+        const failedCount = res?.skipped ?? res?.failedCount ?? 0;
+        showFeedback(
+          failedCount > 0 && updatedCount === 0 ? 'error' : 'success',
+          `${updatedCount} commande(s) passée(s) en ${status}${failedCount > 0 ? ` (${failedCount} transition non autorisée)` : ''}.`
+        );
+      }
       setSelectedOrderIds([]);
       await loadOrders();
     } catch (err: any) {
@@ -199,10 +211,18 @@ export default function DashboardOrdersPage() {
     if (bulkDeleteOrderIds.length === 0) return;
     setIsUpdatingStatus(true);
     try {
-      await fetchApi('/orders/bulk-action', {
+      const res = await fetchApi('/orders/bulk-action', {
         method: 'POST',
         body: JSON.stringify({ ids: bulkDeleteOrderIds, action: 'DELETE' }),
       });
+      if (res?.restricted) {
+        showFeedback(
+          'error',
+          res.message || 'Action restreinte uniquement aux utilisateurs de haut rang (ROOT / Super Admin).',
+        );
+        setBulkDeleteOrderIds([]);
+        return;
+      }
       showFeedback('success', `${bulkDeleteOrderIds.length} commande(s) archivée(s) avec succès.`);
       setBulkDeleteOrderIds([]);
       setSelectedOrderIds([]);
@@ -229,7 +249,7 @@ export default function DashboardOrdersPage() {
     if (!selectedOrder || !nextStatus) return;
     setIsUpdatingStatus(true);
     try {
-      await fetchApi(`/orders/${selectedOrder.id}/status`, {
+      const res = await fetchApi(`/orders/${selectedOrder.id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({
           status: nextStatus,
@@ -237,6 +257,16 @@ export default function DashboardOrdersPage() {
         }),
       });
       const prevOrder = selectedOrder;
+      if (res?.pendingApproval) {
+        showFeedback(
+          'success',
+          res.message || 'Modification en cours de validation par un responsable (ROOT / Super Admin).',
+        );
+        setSelectedOrder({ ...prevOrder, pendingEdit: res.order?.guestData?.pendingEdit || { nextStatus } });
+        setStatusComment('');
+        await loadOrders();
+        return;
+      }
       const updatedOrder = { ...prevOrder, status: nextStatus };
       showFeedback(
         'success',
@@ -257,6 +287,28 @@ export default function DashboardOrdersPage() {
       }
     } catch (err: any) {
       showFeedback('error', err?.message || 'Impossible de modifier le statut.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleReviewPendingEdit = async (orderId: string, decision: 'APPROVE' | 'REJECT') => {
+    setIsUpdatingStatus(true);
+    try {
+      await fetchApi(`/orders/${orderId}/review-edit`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
+      showFeedback(
+        'success',
+        decision === 'APPROVE'
+          ? 'Modification acceptée et appliquée avec succès.'
+          : 'Modification rejetée et annulée.',
+      );
+      setSelectedOrder(null);
+      await loadOrders();
+    } catch (err: any) {
+      showFeedback('error', err?.message || 'Erreur lors de la validation.');
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -386,6 +438,11 @@ export default function DashboardOrdersPage() {
               {row.channel === 'PHONE' && 'Téléphone / B2B'}
               {!['ONLINE', 'POS', 'PHONE'].includes(row.channel) && row.channel}
             </span>
+            {row.pendingEdit && (
+              <span className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                Validation en cours
+              </span>
+            )}
           </div>
         </div>
       ),
@@ -605,9 +662,36 @@ export default function DashboardOrdersPage() {
         </div>
       </div>
 
+      {/* Canal Tabs (Toutes / En ligne WEB / Point de Vente POS) */}
+      <div className="flex flex-wrap items-center gap-2 no-print">
+        {(
+          [
+            { key: 'ALL', label: `Toutes (${orders.length})` },
+            { key: 'ONLINE', label: `En ligne Web (${orders.filter((o) => o.channel !== 'POS').length})` },
+            { key: 'POS', label: `Ventes POS (${orders.filter((o) => o.channel === 'POS').length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setChannelFilter(tab.key)}
+            className={cn(
+              'px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer',
+              channelFilter === tab.key
+                ? 'bg-[var(--royal-primary,#C59B27)] text-white border-[var(--royal-primary,#C59B27)] shadow-xs'
+                : 'bg-white text-neutral-600 border-[#E6E1D6] hover:border-[var(--royal-primary,#C59B27)]',
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* 3. Main DataTable */}
       <DataTable
-        data={filteredOrders}
+        data={filteredOrders.filter((o) =>
+          channelFilter === 'ALL' ? true : channelFilter === 'POS' ? o.channel === 'POS' : o.channel !== 'POS',
+        )}
         columns={columns}
         keyExtractor={(item) => item.id}
         enableMultiSelect={true}
@@ -721,6 +805,69 @@ export default function DashboardOrdersPage() {
           }
         >
           <div className="p-6 space-y-5 text-xs">
+            {selectedOrder.pendingEdit && (
+              <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black text-amber-900 uppercase tracking-wider">
+                      Modification en cours de validation (Haut Rang requis)
+                    </div>
+                    <div className="text-[11px] text-amber-800">
+                      Demandée par <strong>{selectedOrder.pendingEdit.requestedBy}</strong>
+                      {selectedOrder.pendingEdit.requestedAt
+                        ? ` le ${new Date(selectedOrder.pendingEdit.requestedAt).toLocaleString('fr-FR')}`
+                        : ''}
+                    </div>
+                  </div>
+                  {isHighRanked && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isUpdatingStatus}
+                        onClick={() => handleReviewPendingEdit(selectedOrder.id, 'REJECT')}
+                        className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                      >
+                        Rejeter
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="gold"
+                        size="sm"
+                        disabled={isUpdatingStatus}
+                        onClick={() => handleReviewPendingEdit(selectedOrder.id, 'APPROVE')}
+                      >
+                        Accepter la modification
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  {(selectedOrder.pendingEdit.changes || []).map((chg: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-xl bg-white border border-amber-200 flex flex-wrap items-center gap-2 text-xs"
+                    >
+                      <span className="font-bold text-slate-700">{chg.label || chg.field} :</span>
+                      <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 line-through font-mono">
+                        {String(chg.from)}
+                      </span>
+                      <span className="text-slate-400">→</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold font-mono">
+                        {String(chg.to)}
+                      </span>
+                    </div>
+                  ))}
+                  {selectedOrder.pendingEdit.comment && (
+                    <div className="text-[11px] text-amber-900 italic">
+                      Note : &ldquo;{selectedOrder.pendingEdit.comment}&rdquo;
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Status Workflow Bar */}
             <form
               onSubmit={handleUpdateOrderStatus}

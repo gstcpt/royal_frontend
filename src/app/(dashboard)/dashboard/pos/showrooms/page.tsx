@@ -25,16 +25,48 @@ export default function ShowroomsPage() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
   const [form, setForm] = React.useState({ name: '', code: '', address: '', city: 'Tunis', phone: '' });
   const [toastMsg, setToastMsg] = React.useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [posDefaultOpeningBalance, setPosDefaultOpeningBalance] = React.useState<string>('200');
+  const [savingPosCfg, setSavingPosCfg] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchApi('/storefront-cms/cms/showrooms').catch(() => []);
+      const [res, genRes] = await Promise.all([
+        fetchApi('/storefront-cms/cms/showrooms').catch(() => []),
+        fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null),
+      ]);
       setItems(Array.isArray(res) ? res : []);
+      const genVal = genRes?.value || genRes?.data?.value || {};
+      if (genVal?.posDefaultOpeningBalance !== undefined) {
+        setPosDefaultOpeningBalance(String(genVal.posDefaultOpeningBalance));
+      }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const savePosDefaultFloat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPosCfg(true);
+    try {
+      const genRes = await fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null);
+      const existing = genRes?.value || genRes?.data?.value || {};
+      await fetchApi('/storefront-cms/sys-config/generalSettings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          value: {
+            ...existing,
+            posDefaultOpeningBalance: Math.max(0, Number(posDefaultOpeningBalance || 0)),
+          },
+        }),
+      });
+      setToastMsg({ text: 'Fond de caisse POS par défaut mis à jour.', type: 'success' });
+    } catch (err: any) {
+      setToastMsg({ text: err?.message || 'Erreur lors de la sauvegarde.', type: 'error' });
+    } finally {
+      setSavingPosCfg(false);
+    }
+  };
 
   React.useEffect(() => {
     loadData();
@@ -268,6 +300,35 @@ export default function ShowroomsPage() {
             </Button>
           </div>
         </div>
+
+        <form
+          onSubmit={savePosDefaultFloat}
+          className="pt-3 border-t border-[#E6E1D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <div className="text-xs font-extrabold text-[#1D232E]">
+              Paramètres Caisse POS — Fond d&apos;ouverture par défaut
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Montant pré-rempli automatiquement lors de l&apos;ouverture d&apos;une nouvelle session de caisse.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <input
+              type="number"
+              step="0.001"
+              min="0"
+              value={posDefaultOpeningBalance}
+              onChange={(e) => setPosDefaultOpeningBalance(e.target.value)}
+              className="w-32 px-3 py-1.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4] font-mono text-xs font-bold text-[#1D232E]"
+            />
+            <span className="text-xs font-bold text-slate-500">TND</span>
+            <Button type="submit" variant="gold" size="sm" disabled={savingPosCfg}>
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingPosCfg ? '...' : 'Enregistrer'}</span>
+            </Button>
+          </div>
+        </form>
         <div className="pt-2 border-t border-slate-100">
           <Breadcrumb
             items={[

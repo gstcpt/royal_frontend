@@ -11,6 +11,7 @@ import { SystemRole } from '@royal/shared-types';
 import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { HeaderInboxPopovers } from '@/components/dashboard/HeaderInboxPopovers';
+import { GovernancePushMonitor } from '@/components/dashboard/GovernancePushMonitor';
 import {
   DashboardVisibilityProvider,
   resolveRouteVisibility,
@@ -1521,6 +1522,7 @@ function DashboardLayoutInner({
             </button>
 
             <HeaderInboxPopovers isClientOnly={isClient} />
+            <GovernancePushMonitor isHighRanked={isRoot || isSuperAdmin} />
 
             <Link
               href="/"

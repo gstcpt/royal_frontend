@@ -25,6 +25,7 @@ import {
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Modal, Toast } from '@/components/ui';
 import { fetchApi } from '@/lib/api';
+import { useAuthStore } from '@/stores/auth.store';
 import { EmailTemplateComposer, EmailComposerLocale } from '@/components/dashboard/EmailTemplateComposer';
 import {
   NINE_ORDER_STATUSES,
@@ -93,13 +94,23 @@ export default function OrderDetailsPage() {
     setErrorMsg('');
 
     try {
-      await fetchApi(`/orders/${encodeURIComponent(order.id)}/status`, {
+      const res = await fetchApi(`/orders/${encodeURIComponent(order.id)}/status`, {
         method: 'PATCH',
         body: JSON.stringify({
           status: selectedStatus,
           comment: statusComment || undefined,
         }),
       });
+      if (res?.pendingApproval) {
+        setShowStatusModal(false);
+        setStatusComment('');
+        setToastMsg({
+          text: res.message || 'Modification en cours de validation par un responsable (ROOT / Super Admin).',
+          type: 'success',
+        });
+        fetchOrder();
+        return;
+      }
       const wasDelivered = order.status === 'DELIVERED';
       setShowStatusModal(false);
       setStatusComment('');
@@ -174,6 +185,69 @@ export default function OrderDetailsPage() {
 
       {/* Interactive Screen Layout (Hidden during print so page 2 never orphans totals) */}
       <div className="space-y-6 print:hidden">
+      {order.guestData?.pendingEdit && (() => {
+        const authUser = useAuthStore.getState().user;
+        const isHighRanked = Boolean(
+          Array.isArray(authUser?.roles) && (authUser.roles.includes('ROOT') || authUser.roles.includes('SUPER_ADMIN')),
+        );
+        const pe = order.guestData.pendingEdit;
+        return (
+          <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-black text-amber-900 uppercase tracking-wider">
+                  Modification en cours de validation par un responsable (ROOT / Super Admin)
+                </div>
+                <div className="text-[11px] text-amber-800">
+                  Demandée par <strong>{pe.requestedBy}</strong>
+                </div>
+              </div>
+              {isHighRanked && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetchApi(`/orders/${encodeURIComponent(order.id)}/review-edit`, {
+                        method: 'POST',
+                        body: JSON.stringify({ decision: 'REJECT' }),
+                      });
+                      setToastMsg({ text: 'Modification rejetée.', type: 'success' });
+                      fetchOrder();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 text-xs font-bold hover:bg-rose-50 cursor-pointer"
+                  >
+                    Rejeter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetchApi(`/orders/${encodeURIComponent(order.id)}/review-edit`, {
+                        method: 'POST',
+                        body: JSON.stringify({ decision: 'APPROVE' }),
+                      });
+                      setToastMsg({ text: 'Modification acceptée et appliquée.', type: 'success' });
+                      fetchOrder();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[var(--royal-primary)] text-white text-xs font-bold hover:bg-[var(--royal-primary-hover)] cursor-pointer"
+                  >
+                    Accepter la modification
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              {(pe.changes || []).map((chg: any, idx: number) => (
+                <div key={idx} className="p-2.5 rounded-xl bg-white border border-amber-200 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-slate-700">{chg.label || chg.field} :</span>
+                  <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 line-through font-mono">{String(chg.from)}</span>
+                  <span className="text-slate-400">→</span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold font-mono">{String(chg.to)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div className="flex items-center gap-3">

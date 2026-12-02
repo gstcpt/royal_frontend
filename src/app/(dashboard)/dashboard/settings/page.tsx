@@ -45,6 +45,8 @@ export default function SettingsPage() {
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(300);
   const [defaultShippingFee, setDefaultShippingFee] = useState(12);
   const [lowStockDefaultAlert, setLowStockDefaultAlert] = useState(10);
+  const [stockDeductionMode, setStockDeductionMode] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC');
+  const [posDefaultOpeningBalance, setPosDefaultOpeningBalance] = useState(200);
 
   // Go-Live & Operations Dynamic Controls
   const [canonicalBaseUrl, setCanonicalBaseUrl] = useState('');
@@ -101,6 +103,12 @@ export default function SettingsPage() {
       if (cfg.standardShippingFee !== undefined) setDefaultShippingFee(Number(cfg.standardShippingFee));
       else if (gen.defaultShippingFee !== undefined) setDefaultShippingFee(Number(gen.defaultShippingFee));
       if (gen.lowStockDefaultAlert !== undefined) setLowStockDefaultAlert(Number(gen.lowStockDefaultAlert));
+      if (gen.stockDeductionMode === 'MANUAL' || gen.stockDeductionMode === 'AUTOMATIC') {
+        setStockDeductionMode(gen.stockDeductionMode);
+      }
+      if (gen.posDefaultOpeningBalance !== undefined) {
+        setPosDefaultOpeningBalance(Number(gen.posDefaultOpeningBalance));
+      }
 
       const domainVal = gen.canonicalBaseUrl || pix.canonicalBaseUrl || '';
       if (domainVal) setCanonicalBaseUrl(String(domainVal));
@@ -157,6 +165,8 @@ export default function SettingsPage() {
             freeShippingThreshold: Number(freeShippingThreshold),
             defaultShippingFee: Number(defaultShippingFee),
             lowStockDefaultAlert: Number(lowStockDefaultAlert),
+            stockDeductionMode,
+            posDefaultOpeningBalance: Number(posDefaultOpeningBalance),
             canonicalBaseUrl: canonicalBaseUrl.trim(),
             forceHttps,
             maintenanceMode,
@@ -211,13 +221,31 @@ export default function SettingsPage() {
             <span>{saving ? 'Enregistrement...' : 'Enregistrer les Modifications'}</span>
           </Button>
         </div>
-        <div className="pt-2 border-t border-slate-100">
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <Breadcrumb
             items={[
               { label: 'Système & CMS', href: '/dashboard/section/system' },
               { label: 'Paramètres généraux' },
             ]}
           />
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-slate-400 font-semibold">Par section :</span>
+            <Link href="/dashboard/pos/showrooms" className="px-2.5 py-1 rounded-full bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] font-bold hover:bg-[#C59B27] hover:text-white transition">
+              POS &amp; Caisse
+            </Link>
+            <Link href="/dashboard/stock-out" className="px-2.5 py-1 rounded-full bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] font-bold hover:bg-[#C59B27] hover:text-white transition">
+              Sorties Stock
+            </Link>
+            <Link href="/dashboard/root/delivery-settings" className="px-2.5 py-1 rounded-full bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] font-bold hover:bg-[#C59B27] hover:text-white transition">
+              Livraison
+            </Link>
+            <Link href="/dashboard/root/tva" className="px-2.5 py-1 rounded-full bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] font-bold hover:bg-[#C59B27] hover:text-white transition">
+              TVA &amp; Taxes
+            </Link>
+            <Link href="/dashboard/seo/pixels" className="px-2.5 py-1 rounded-full bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] font-bold hover:bg-[#C59B27] hover:text-white transition">
+              SEO &amp; Pixels
+            </Link>
+          </div>
         </div>
       </div>
 

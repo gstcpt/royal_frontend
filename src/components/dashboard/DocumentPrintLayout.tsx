@@ -136,6 +136,7 @@ interface DocumentPrintFooterProps {
   paperFormatOverride?: string;
   ticketToken?: string;
   qrValue?: string;
+  hideQr?: boolean;
 }
 
 export function DocumentPrintFooter({
@@ -145,10 +146,11 @@ export function DocumentPrintFooter({
   paperFormatOverride,
   ticketToken,
   qrValue,
+  hideQr = false,
 }: DocumentPrintFooterProps) {
   const sys = useSystemDocumentConfig();
   const tpl = sys.getTemplateForDoc(docCode);
-  const showQr = tpl ? tpl.showQr !== false : true;
+  const showQr = !hideQr && (tpl ? tpl.showQr !== false : true);
   const showTax = tpl ? tpl.showTaxBreakdown : showTaxNotice;
   const paperFormat = paperFormatOverride || tpl?.paperFormat || 'A4';
   const isThermal = paperFormat === '58mm' || paperFormat === '80mm';

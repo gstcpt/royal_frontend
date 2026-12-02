@@ -24,10 +24,13 @@ import {
   ChevronRight,
   Tag,
   PauseCircle,
+  PlayCircle,
   X,
   Wifi,
   WifiOff,
   CloudUpload,
+  Eye,
+  Receipt,
 } from 'lucide-react';
 import {
   Breadcrumb,
@@ -37,10 +40,12 @@ import {
   Select,
   Toast,
 } from '@/components/ui';
-import { FilterDropdown } from '@/components/ui/data-table';
+import { DataTable, ColumnDef, FilterDropdown } from '@/components/ui/data-table';
 import { fetchApi, fetchAllPaginated } from '@/lib/api';
 import { formatTndCurrency } from '@/lib/utils';
 import { getSafeImageUrl } from '@/lib/cart-session';
+import { printPosReceiptHtml } from '@/lib/print-ticket';
+import { useSystemDocumentConfig } from '@/hooks/useSystemDocumentConfig';
 import { useAuthStore } from '@/stores/auth.store';
 import { DocumentPrintHeader, DocumentPrintFooter } from '@/components/dashboard/DocumentPrintLayout';
 
@@ -89,6 +94,7 @@ interface CartLine {
 
 export default function PosTerminalPage() {
   const { user } = useAuthStore();
+  const sysDoc = useSystemDocumentConfig();
   const [showrooms, setShowrooms] = useState<PosShowroom[]>([]);
   const [selectedPosId, setSelectedPosId] = useState('');
   const [selectedRegisterId, setSelectedRegisterId] = useState('');
@@ -139,6 +145,16 @@ export default function PosTerminalPage() {
   const [syncingQueue, setSyncingQueue] = useState(false);
   const [printers, setPrinters] = useState<any[]>([]);
   const [selectedPrinterId, setSelectedPrinterId] = useState('');
+  const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string; code: string }>>([]);
+  const [defaultOpeningBalance, setDefaultOpeningBalance] = useState<number>(200);
+  const [isShiftOrdersOpen, setIsShiftOrdersOpen] = useState(false);
+  const [isPosSalesOpen, setIsPosSalesOpen] = useState(false);
+  const [posSalesList, setPosSalesList] = useState<any[]>([]);
+  const [loadingPosSales, setLoadingPosSales] = useState(false);
+  const [pausingSession, setPausingSession] = useState(false);
+  const [stockConfirmations, setStockConfirmations] = useState<
+    Array<{ variantId?: string; productName: string; sku?: string; quantity: number; warehouseId: string }>
+  >([]);
 
   const OFFLINE_QUEUE_KEY = 'royal_pos_offline_queue_v1';
   const OFFLINE_SNAPSHOT_KEY = 'royal_pos_catalog_snapshot_v1';
@@ -170,12 +186,24 @@ export default function PosTerminalPage() {
   const loadPosData = useCallback(async () => {
     setLoading(true);
     try {
-      const [posRes, rawProdsList, rawCustsList, prtRes] = await Promise.all([
+      const [posRes, rawProdsList, rawCustsList, prtRes, whRes, genRes] = await Promise.all([
         fetchApi('/pos').catch(() => null),
         fetchAllPaginated<any>('/products?status=ACTIVE', 200).then((r) => r.items).catch(() => []),
         fetchAllPaginated<any>('/customers', 200).then((r) => r.items).catch(() => []),
         fetchApi('/storefront-cms/pos-printers').catch(() => []),
+        fetchApi('/warehouses').catch(() => []),
+        fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null),
       ]);
+      const whList = Array.isArray(whRes) ? whRes : whRes?.data || [];
+      setWarehouses(whList);
+      const genVal = genRes?.value || genRes?.data?.value || {};
+      if (genVal?.posDefaultOpeningBalance !== undefined) {
+        const dynOpen = Number(genVal.posDefaultOpeningBalance);
+        if (Number.isFinite(dynOpen) && dynOpen >= 0) {
+          setDefaultOpeningBalance(dynOpen);
+          setOpeningBalance(String(dynOpen));
+        }
+      }
       const prodRes = rawProdsList.length > 0 ? { data: rawProdsList } : null;
       const custRes = rawCustsList.length > 0 ? { data: rawCustsList } : null;
 
@@ -300,15 +328,131 @@ export default function PosTerminalPage() {
 
   const currentRegisters = currentShowroom?.cashRegisters || [];
 
-  useEffect(() => {
+  const refreshSession = useCallback(async () => {
     if (!selectedRegisterId) {
       setActiveSession(null);
       return;
     }
-    fetchApi(`/pos/registers/${selectedRegisterId}/session`)
-      .then((res) => setActiveSession(res?.data ?? res ?? null))
-      .catch(() => setActiveSession(null));
+    try {
+      const res = await fetchApi(`/pos/registers/${selectedRegisterId}/session`);
+      setActiveSession(res?.data ?? res ?? null);
+    } catch {
+      setActiveSession(null);
+    }
   }, [selectedRegisterId]);
+
+  useEffect(() => {
+    refreshSession();
+  }, [refreshSession]);
+
+  const openPosSalesModal = async () => {
+    setIsPosSalesOpen(true);
+    setLoadingPosSales(true);
+    try {
+      const res = await fetchApi('/pos/sales?limit=50');
+      const list = Array.isArray(res) ? res : res?.data || [];
+      setPosSalesList(list);
+    } catch {
+      setPosSalesList([]);
+    } finally {
+      setLoadingPosSales(false);
+    }
+  };
+
+  const handleTogglePauseSession = async () => {
+    if (!activeSession?.id) return;
+    setPausingSession(true);
+    try {
+      const action = activeSession.isPaused ? 'resume' : 'pause';
+      const res = await fetchApi(`/pos/sessions/${activeSession.id}/${action}`, { method: 'POST' });
+      const updated = res?.data ?? res;
+      setActiveSession(updated);
+      setToastMsg({
+        text: activeSession.isPaused
+          ? `Session reprise — Solde conservé : ${formatTndCurrency(Number(updated?.currentExpectedCash ?? 0))}`
+          : `Caisse mise en pause — Solde conservé : ${formatTndCurrency(Number(updated?.currentExpectedCash ?? 0))}`,
+        type: 'info',
+      });
+    } catch (err: any) {
+      setToastMsg({ text: err?.message || 'Erreur lors de la pause/reprise de caisse.', type: 'error' });
+    } finally {
+      setPausingSession(false);
+    }
+  };
+
+  const buildOrderToReceiptPayload = (ord: any) => {
+    const gd = (ord?.guestData || {}) as Record<string, any>;
+    return {
+      orderId: ord.id,
+      receiptNumber: ord.reference,
+      ticketToken: ord.ticketToken,
+      status: ord.status || 'DELIVERED',
+      dateTime: ord.createdAt,
+      pos: { name: gd.showroomName || currentShowroom?.name || 'Showroom Royal' },
+      customer: { name: ord.guestName || 'Client Showroom', phone: ord.guestPhone },
+      cashier: { name: gd.cashierName || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Caissier' },
+      items: (ord.items || []).map((it: any) => ({
+        name: it.productName || it.name,
+        sku: it.sku,
+        quantity: it.quantity,
+        unitPrice: Number(it.unitPrice || 0),
+        lineTotal: Number(it.totalPrice ?? it.lineTotal ?? 0),
+      })),
+      totals: {
+        discount: Number(ord.discountAmount || 0),
+        vatAmount: Number(ord.taxAmount || 0),
+        netPayable: Number(ord.totalAmount || 0),
+      },
+      payments: ord.payments || gd.payments || [],
+      amountTendered: gd.amountTendered,
+      changeGiven: gd.changeGiven,
+    };
+  };
+
+  const triggerPosTicketPrint = (targetReceipt: any, isProforma = false) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://royalelectro.tn';
+    const ref = targetReceipt?.receiptNumber || 'APERCU-PROFORMA';
+    const token = targetReceipt?.ticketToken || '';
+    const ticketUrl = !isProforma
+      ? `${origin}/ticket/${encodeURIComponent(ref)}${token ? `?token=${encodeURIComponent(token)}` : ''}`
+      : undefined;
+
+    void printPosReceiptHtml({
+      paperSize: activePrinter?.paperSize || '80mm',
+      isProforma,
+      showQr: !isProforma,
+      reference: ref,
+      dateTime: targetReceipt?.dateTime || targetReceipt?.createdAt || new Date().toISOString(),
+      status: targetReceipt?.status || (isProforma ? 'PROFORMA' : 'PAYÉ'),
+      companyName: sysDoc.generalSettings.companyName || sysDoc.identity.companyName || 'ROYAL LUXURY LIVING SARL',
+      companyAddress: sysDoc.identity.address,
+      companyPhone: sysDoc.identity.phone,
+      taxId: sysDoc.generalSettings.taxId,
+      rcNumber: sysDoc.generalSettings.rcNumber,
+      logoUrl: sysDoc.identity.logoUrl,
+      showroomName: targetReceipt?.pos?.name || currentShowroom?.name,
+      cashierName: targetReceipt?.cashier?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim(),
+      customerName: targetReceipt?.customer?.name || customerName,
+      customerPhone: targetReceipt?.customer?.phone || customerPhone,
+      paymentMethod: targetReceipt?.payments?.[0]?.method || paymentMethod,
+      items: (targetReceipt?.items || []).map((it: any) => ({
+        name: it.name || it.productName,
+        sku: it.sku,
+        quantity: it.quantity,
+        unitPrice: Number(it.unitPrice || 0),
+        discount: Number(it.discount || 0),
+        lineTotal: Number(it.lineTotal ?? it.totalPrice ?? 0),
+      })),
+      discountTotal: Number(targetReceipt?.totals?.discount || 0),
+      vatRate: sysDoc.defaultVatRate,
+      vatAmount: targetReceipt?.totals?.vatAmount !== undefined ? Number(targetReceipt.totals.vatAmount) : undefined,
+      fiscalStamp: Number(sysDoc.generalSettings.fiscalStamp ?? 1),
+      netPayable: Number(targetReceipt?.totals?.netPayable ?? netTotal ?? 0),
+      amountTendered: targetReceipt?.amountTendered,
+      changeGiven: targetReceipt?.changeGiven,
+      ticketUrl,
+    });
+  };
 
   const categories = useMemo(() => {
     const set = new Set<string>(products.map((p) => p.categoryName));
@@ -448,13 +592,13 @@ export default function PosTerminalPage() {
         body: JSON.stringify({
           closingBalance: Number(closingBalance || 0),
           notes: closingNotes.trim() || undefined,
+          stockConfirmations: stockConfirmations.length > 0 ? stockConfirmations : undefined,
         }),
       });
       setIsCloseSessionModalOpen(false);
-      setToastMsg({ text: 'Session de caisse clôturée / mise en pause avec succès.', type: 'success' });
-      setTimeout(() => {
-        window.location.reload();
-      }, 650);
+      setToastMsg({ text: 'Session de caisse clôturée et stock confirmé avec succès.', type: 'success' });
+      await refreshSession();
+      loadPosData();
     } catch (err: any) {
       setToastMsg({ text: err?.message || 'Erreur lors de la clôture de caisse.', type: 'error' });
     } finally {
@@ -627,6 +771,7 @@ export default function PosTerminalPage() {
         text: `Commande Showroom ${payload.receiptNumber || ''} enregistrée en base !`,
         type: 'success',
       });
+      await refreshSession();
       loadPosData();
     } catch (err: any) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -658,8 +803,8 @@ export default function PosTerminalPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="w-52">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-48">
               <Select
                 value={selectedPosId}
                 onChange={(e) => {
@@ -675,7 +820,7 @@ export default function PosTerminalPage() {
               />
             </div>
 
-            <div className="w-48">
+            <div className="w-44">
               <Select
                 value={selectedRegisterId}
                 onChange={(e) => setSelectedRegisterId(e.target.value)}
@@ -686,10 +831,46 @@ export default function PosTerminalPage() {
 
             {activeSession ? (
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="success" size="sm">
-                  <Unlock className="w-3 h-3" />
-                  <span>Caisse Ouverte</span>
+                <Badge variant={activeSession.isPaused ? 'warning' : 'success'} size="sm">
+                  {activeSession.isPaused ? <PauseCircle className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                  <span>{activeSession.isPaused ? 'Caisse en Pause' : 'Caisse Ouverte'}</span>
                 </Badge>
+
+                <button
+                  type="button"
+                  onClick={() => setIsShiftOrdersOpen(true)}
+                  title="Voir les ventes de cette session"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FBF6E8] hover:bg-[#C59B27] text-[#1D232E] hover:text-white border border-[#E6D6A6] text-xs font-black font-mono transition cursor-pointer shadow-2xs"
+                >
+                  <Banknote className="w-3.5 h-3.5 text-[#C59B27] group-hover:text-white" />
+                  <span>
+                    {formatTndCurrency(Number(activeSession?.currentExpectedCash ?? activeSession?.openingBalance ?? 0))}
+                  </span>
+                  <span className="text-[10px] font-sans font-bold opacity-75">
+                    ({(activeSession?.shiftOrders || []).length} cmd)
+                  </span>
+                </button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleTogglePauseSession}
+                  disabled={pausingSession}
+                  className="border-amber-300 text-amber-800 hover:bg-amber-50"
+                >
+                  {activeSession.isPaused ? (
+                    <>
+                      <PlayCircle className="w-3.5 h-3.5" />
+                      <span>Reprendre</span>
+                    </>
+                  ) : (
+                    <>
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      <span>Pause</span>
+                    </>
+                  )}
+                </Button>
+
                 <Button
                   variant="outline"
                   size="sm"
@@ -698,20 +879,51 @@ export default function PosTerminalPage() {
                       Number(activeSession?.currentExpectedCash ?? activeSession?.openingBalance ?? 0).toFixed(3),
                     );
                     setClosingNotes('');
+                    const itemMap = new Map<string, { variantId?: string; productName: string; sku?: string; quantity: number; warehouseId: string }>();
+                    for (const ord of activeSession?.shiftOrders || []) {
+                      for (const it of ord.items || []) {
+                        const key = it.variantId || it.sku || it.productName;
+                        const prev = itemMap.get(key);
+                        if (prev) {
+                          prev.quantity += Number(it.quantity || 1);
+                        } else {
+                          itemMap.set(key, {
+                            variantId: it.variantId || undefined,
+                            productName: it.productName || it.name,
+                            sku: it.sku,
+                            quantity: Number(it.quantity || 1),
+                            warehouseId: currentShowroom?.warehouseId || warehouses[0]?.id || '',
+                          });
+                        }
+                      }
+                    }
+                    setStockConfirmations(Array.from(itemMap.values()));
                     setIsCloseSessionModalOpen(true);
                   }}
-                  className="border-amber-300 text-amber-800 hover:bg-amber-50"
+                  className="border-rose-300 text-rose-700 hover:bg-rose-50"
                 >
-                  <PauseCircle className="w-3.5 h-3.5" />
-                  <span>Fermer / Pause Caisse</span>
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Fermer Caisse</span>
                 </Button>
               </div>
             ) : (
-              <Button variant="gold" size="sm" onClick={() => setIsSessionModalOpen(true)}>
-                <Lock className="w-3.5 h-3.5" />
+              <Button
+                variant="gold"
+                size="sm"
+                onClick={() => {
+                  setOpeningBalance(String(defaultOpeningBalance));
+                  setIsSessionModalOpen(true);
+                }}
+              >
+                <Unlock className="w-3.5 h-3.5" />
                 <span>Ouvrir Session</span>
               </Button>
             )}
+
+            <Button variant="outline" size="sm" onClick={openPosSalesModal}>
+              <Receipt className="w-3.5 h-3.5" />
+              <span>Ventes POS</span>
+            </Button>
 
             <Button variant="outline" size="sm" onClick={loadPosData}>
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -766,10 +978,10 @@ export default function PosTerminalPage() {
         </div>
       </div>
 
-      {/* Main Split Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Real Stock Catalog Grid */}
-        <div className="lg:col-span-7 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5">
+      {/* Main Split Workspace: Left articles scroll independently, Right checkout stays fixed in view */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:h-[calc(100vh-195px)] lg:overflow-hidden">
+        {/* Left: Real Stock Catalog Grid (Scrollable) */}
+        <div className="lg:col-span-7 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5 lg:h-full lg:overflow-y-auto">
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[#C59B27] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -899,8 +1111,8 @@ export default function PosTerminalPage() {
           )}
         </div>
 
-        {/* Right: Ticket, Client, Payment & Status */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5">
+        {/* Right: Ticket, Client, Payment & Status (Fixed in view) */}
+        <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5 lg:max-h-full lg:overflow-y-auto">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-heading font-extrabold text-[#1D232E] uppercase tracking-wider flex items-center gap-2">
               <ShoppingCart className="w-4 h-4 text-[#C59B27]" />
@@ -1243,7 +1455,7 @@ export default function PosTerminalPage() {
               <Button variant="outline" size="sm" onClick={() => setReceipt(null)}>
                 Fermer
               </Button>
-              <Button variant="gold" size="sm" onClick={() => window.print()}>
+              <Button variant="gold" size="sm" onClick={() => triggerPosTicketPrint(receipt, false)}>
                 <Printer className="w-3.5 h-3.5" />
                 <span>Imprimer Ticket</span>
               </Button>
@@ -1317,13 +1529,13 @@ export default function PosTerminalPage() {
         )}
       </Modal>
 
-      {/* Close / Pause Session Modal */}
+      {/* Close Session Modal (Cash + Stock Confirmation) */}
       <Modal
         isOpen={isCloseSessionModalOpen}
         onClose={() => setIsCloseSessionModalOpen(false)}
-        title="Fermer / Mettre en Pause la Caisse"
+        title="Fermer la Caisse & Confirmer le Stock"
         type="edit"
-        size="md"
+        size="lg"
         footer={
           <div className="flex justify-end gap-2 w-full">
             <Button variant="outline" size="sm" type="button" onClick={() => setIsCloseSessionModalOpen(false)}>
@@ -1336,8 +1548,8 @@ export default function PosTerminalPage() {
               form="pos-close-session-form"
               disabled={closingSessionSubmitting}
             >
-              <PauseCircle className="w-3.5 h-3.5" />
-              <span>{closingSessionSubmitting ? 'Clôture...' : 'Confirmer Clôture / Pause'}</span>
+              <Lock className="w-3.5 h-3.5" />
+              <span>{closingSessionSubmitting ? 'Clôture...' : 'Confirmer Clôture & Stock'}</span>
             </Button>
           </div>
         }
@@ -1361,29 +1573,71 @@ export default function PosTerminalPage() {
               </span>
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Solde de Clôture Compté (TND)</label>
-            <input
-              type="number"
-              step="0.001"
-              required
-              value={closingBalance}
-              onChange={(e) => setClosingBalance(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-white font-mono text-xs text-[#1D232E]"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Solde de Clôture Compté (TND)</label>
+              <input
+                type="number"
+                step="0.001"
+                required
+                value={closingBalance}
+                onChange={(e) => setClosingBalance(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-white font-mono text-xs text-[#1D232E]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Motif / Passation de poste (Optionnel)
+              </label>
+              <input
+                type="text"
+                value={closingNotes}
+                onChange={(e) => setClosingNotes(e.target.value)}
+                placeholder="Ex: Fin de service..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#1D232E]"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Motif / Passation de poste (Optionnel)
-            </label>
-            <input
-              type="text"
-              value={closingNotes}
-              onChange={(e) => setClosingNotes(e.target.value)}
-              placeholder="Ex: Pause déjeuner, changement de caissier..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#1D232E]"
-            />
-          </div>
+
+          {stockConfirmations.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-[#E6E1D6]">
+              <div className="text-xs font-extrabold text-[#1D232E] flex items-center justify-between">
+                <span>Confirmation des mouvements de stock ({stockConfirmations.length} article(s))</span>
+                <span className="text-[10px] font-semibold text-slate-500">Dépôt par défaut : Showroom</span>
+              </div>
+              <div className="space-y-2">
+                {stockConfirmations.map((sc, idx) => (
+                  <div
+                    key={`${sc.variantId || sc.sku}-${idx}`}
+                    className="p-2.5 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#1D232E] truncate">
+                        {sc.quantity} × {sc.productName}
+                      </div>
+                      {sc.sku && <div className="text-[10px] font-mono text-slate-500">{sc.sku}</div>}
+                    </div>
+                    <select
+                      value={sc.warehouseId}
+                      onChange={(e) => {
+                        const whId = e.target.value;
+                        setStockConfirmations((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, warehouseId: whId } : row)),
+                        );
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs font-semibold text-[#1D232E] shrink-0"
+                    >
+                      {warehouses.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name} ({w.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </form>
       </Modal>
 
@@ -1399,7 +1653,30 @@ export default function PosTerminalPage() {
             <Button variant="outline" size="sm" type="button" onClick={() => setIsPrePrintOpen(false)}>
               Fermer
             </Button>
-            <Button variant="gold" size="sm" type="button" onClick={() => window.print()}>
+            <Button
+              variant="gold"
+              size="sm"
+              type="button"
+              onClick={() =>
+                triggerPosTicketPrint(
+                  {
+                    receiptNumber: 'APERCU-PROFORMA',
+                    status: 'PROFORMA',
+                    customer: { name: customerName.trim() || 'Client Showroom', phone: customerPhone.trim() },
+                    items: cart.map((it) => ({
+                      name: it.name,
+                      sku: it.sku,
+                      quantity: it.quantity,
+                      unitPrice: it.unitPrice,
+                      discount: it.discount,
+                      lineTotal: it.unitPrice * it.quantity - it.discount,
+                    })),
+                    totals: { discount: couponDiscount, netPayable: netTotal },
+                  },
+                  true,
+                )
+              }
+            >
               <Printer className="w-3.5 h-3.5" />
               <span>Imprimer l'Aperçu</span>
             </Button>
@@ -1481,8 +1758,137 @@ export default function PosTerminalPage() {
             docCode="TK"
             reference="APERCU-PROFORMA"
             paperFormatOverride={activePrinter?.paperSize}
+            hideQr={true}
           />
           </div>
+        </div>
+      </Modal>
+
+      {/* Shift Orders Modal (Opened by clicking live Caisse balance) */}
+      <Modal
+        isOpen={isShiftOrdersOpen}
+        onClose={() => setIsShiftOrdersOpen(false)}
+        title={`Ventes de la Session — ${activeSession?.registerName || 'Caisse'}`}
+        type="details"
+        size="4xl"
+      >
+        <div className="p-5">
+          <DataTable
+            data={activeSession?.shiftOrders || []}
+            keyExtractor={(row: any) => row.id}
+            searchPlaceholder="Rechercher ticket, client..."
+            searchKeys={['reference', 'guestName']}
+            columns={[
+              {
+                key: 'reference',
+                header: 'Ticket',
+                render: (row: any) => <span className="font-mono font-bold text-[#1D232E]">{row.reference}</span>,
+              },
+              {
+                key: 'guestName',
+                header: 'Client',
+                render: (row: any) => <span className="text-xs font-semibold">{row.guestName || 'Client Showroom'}</span>,
+              },
+              {
+                key: 'totalAmount',
+                header: 'Total TTC',
+                render: (row: any) => (
+                  <span className="font-mono font-bold text-[#9A7414]">{formatTndCurrency(Number(row.totalAmount || 0))}</span>
+                ),
+              },
+              {
+                key: 'createdAt',
+                header: 'Heure',
+                render: (row: any) => (
+                  <span className="text-xs text-slate-500">{new Date(row.createdAt).toLocaleTimeString('fr-FR')}</span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Aperçu',
+                render: (row: any) => (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setIsShiftOrdersOpen(false);
+                      setReceipt(buildOrderToReceiptPayload(row));
+                    }}
+                    title="Aperçu & Réimprimer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </div>
+      </Modal>
+
+      {/* Global POS Sales Modal */}
+      <Modal
+        isOpen={isPosSalesOpen}
+        onClose={() => setIsPosSalesOpen(false)}
+        title="Historique des Ventes POS (Showroom)"
+        type="details"
+        size="5xl"
+      >
+        <div className="p-5">
+          <DataTable
+            data={posSalesList}
+            keyExtractor={(row: any) => row.id}
+            isLoading={loadingPosSales}
+            searchPlaceholder="Rechercher ticket POS, client..."
+            searchKeys={['reference', 'guestName']}
+            columns={[
+              {
+                key: 'reference',
+                header: 'Référence',
+                render: (row: any) => <span className="font-mono font-bold text-[#1D232E]">{row.reference}</span>,
+              },
+              {
+                key: 'guestName',
+                header: 'Client',
+                render: (row: any) => <span className="text-xs font-semibold">{row.guestName || 'Client Showroom'}</span>,
+              },
+              {
+                key: 'status',
+                header: 'Statut',
+                render: (row: any) => <Badge variant="success" size="sm">{row.status}</Badge>,
+              },
+              {
+                key: 'totalAmount',
+                header: 'Total TTC',
+                render: (row: any) => (
+                  <span className="font-mono font-bold text-[#9A7414]">{formatTndCurrency(Number(row.totalAmount || 0))}</span>
+                ),
+              },
+              {
+                key: 'createdAt',
+                header: 'Date',
+                render: (row: any) => (
+                  <span className="text-xs text-slate-500">{new Date(row.createdAt).toLocaleString('fr-FR')}</span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Ticket',
+                render: (row: any) => (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setIsPosSalesOpen(false);
+                      setReceipt(buildOrderToReceiptPayload(row));
+                    }}
+                    title="Aperçu & Impression"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </Button>
+                ),
+              },
+            ]}
+          />
         </div>
       </Modal>
 
