@@ -12,6 +12,9 @@ import {
   MapPin,
   CreditCard,
   XCircle,
+  Gift,
+  QrCode,
+  Star,
 } from 'lucide-react';
 import {
   NINE_ORDER_STATUSES,
@@ -295,6 +298,39 @@ export default function OrderConfirmationPage() {
                     </span>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Post-Purchase Loyalty & Digital Ticket QR Loop */}
+            <div className="no-print mt-6 p-5 rounded-2xl bg-gradient-to-br from-[#FBF6E8] to-white border border-[#E6E1D6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-left">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[var(--royal-primary,#C59B27)] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Gift className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-[#1D232E]">
+                    +{Math.max(5, Math.floor(Number(order.totalAmount || 0) / 10))} points fidélité estimés
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Consultez votre ticket digital QR ou partagez votre avis après réception.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                <Link
+                  href={`/ticket/${encodeURIComponent(orderRef)}${queryToken ? `?token=${encodeURIComponent(queryToken)}` : ''}`}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#E6E1D6] hover:border-[var(--royal-primary,#C59B27)] text-xs font-bold text-[#1D232E] transition"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-[var(--royal-primary,#C59B27)]" />
+                  <span>Ticket Digital QR</span>
+                </Link>
+                <Link
+                  href="/account/loyalty"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--royal-primary,#C59B27)] hover:bg-[var(--royal-primary-hover,#A67C1E)] text-white text-xs font-bold transition shadow-xs"
+                >
+                  <Star className="w-3.5 h-3.5" />
+                  <span>Mes Points</span>
+                </Link>
               </div>
             </div>
           </div>

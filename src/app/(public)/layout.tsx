@@ -5,6 +5,7 @@ import { CompareBar } from '@/components/storefront/CompareBar';
 import { ScrollToTop } from '@/components/common/ScrollToTop';
 import { MaintenanceGate } from '@/components/storefront/MaintenanceGate';
 import { CmsGlobalCodeInjector } from '@/components/storefront/CmsElementRuntime';
+import { AbandonedCartRecoveryBanner } from '@/components/storefront/AbandonedCartRecoveryBanner';
 
 export default function PublicLayout({
   children,
@@ -24,6 +25,9 @@ export default function PublicLayout({
 
       {/* Floating Compare Bar */}
       <CompareBar />
+
+      {/* Abandoned Cart Recovery Bar */}
+      <AbandonedCartRecoveryBanner />
 
       {/* Floating Scroll To Top Button */}
       <ScrollToTop />

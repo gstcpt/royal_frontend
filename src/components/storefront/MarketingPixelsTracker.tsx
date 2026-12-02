@@ -328,12 +328,25 @@ export function trackMarketingEvent(
   }
 }
 
-export function MarketingPixelsTracker() {
+export function MarketingPixelsTracker({
+  initialConfig,
+}: {
+  initialConfig?: Partial<MarketingPixelsConfig>;
+} = {}) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [cfg, setCfg] = useState<MarketingPixelsConfig>(DEFAULT_PIXELS_CONFIG);
+  const [cfg, setCfg] = useState<MarketingPixelsConfig>(() => ({
+    ...DEFAULT_PIXELS_CONFIG,
+    ...(initialConfig || {}),
+  }));
   const initializedRef = useRef<string>('');
   const lastPixelPageRef = useRef<string>('');
+
+  useEffect(() => {
+    if (initialConfig && typeof window !== 'undefined') {
+      window.__royalPixelsConfig = { ...DEFAULT_PIXELS_CONFIG, ...initialConfig };
+    }
+  }, [initialConfig]);
 
   const loadConfig = useCallback(async () => {
     try {

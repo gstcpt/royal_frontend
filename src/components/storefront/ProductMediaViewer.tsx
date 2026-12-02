@@ -22,10 +22,11 @@ interface ProductMediaViewerProps {
   wrapperClassName?: string;
   borderClassName?: string;
   showThumbnails?: boolean;
+  showFloatingDots?: boolean;
   badgeOverlay?: React.ReactNode;
   enableZoomOnHover?: boolean;
   defaultAutoPlay?: boolean;
-  displayMode?: 'thumbnails-bottom' | 'thumbnails-left' | 'grid-2x2' | 'single';
+  displayMode?: 'thumbnails-bottom' | 'thumbnails-left' | 'grid-2x2' | 'single' | 'floating-dots';
   animationMode?: 'zoom-hover' | 'fade' | 'slide' | 'none';
   objectFit?: 'cover' | 'contain';
 }
@@ -39,6 +40,7 @@ export function ProductMediaViewer({
   wrapperClassName = 'space-y-3 w-full',
   borderClassName = 'border border-neutral-200',
   showThumbnails = true,
+  showFloatingDots = false,
   badgeOverlay,
   enableZoomOnHover = true,
   defaultAutoPlay = true,
@@ -106,7 +108,13 @@ export function ProductMediaViewer({
     desktopHeightPx && Number.isFinite(Number(desktopHeightPx))
       ? Math.min(800, Math.max(320, Number(desktopHeightPx)))
       : null;
-  const effectiveShowThumbs = showThumbnails && displayMode !== 'single' && displayMode !== 'grid-2x2' && safeImages.length > 1;
+  const useFloatingDots = showFloatingDots || displayMode === 'floating-dots';
+  const effectiveShowThumbs =
+    showThumbnails &&
+    !useFloatingDots &&
+    displayMode !== 'single' &&
+    displayMode !== 'grid-2x2' &&
+    safeImages.length > 1;
 
   const thumbnailButtons = effectiveShowThumbs && (
     <div
@@ -282,9 +290,30 @@ export function ProductMediaViewer({
                   <ChevronRight className="w-4 h-4" />
                 </button>
 
-                <div className="absolute bottom-3 right-3.5 z-20 px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-mono font-bold">
-                  {activeIdx + 1} / {safeImages.length}
-                </div>
+                {useFloatingDots ? (
+                  <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/70 shadow-lg">
+                    {safeImages.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveIdx(idx);
+                        }}
+                        aria-label={`Image ${idx + 1}`}
+                        className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                          activeIdx === idx
+                            ? 'w-6 bg-[var(--royal-primary)] shadow-sm'
+                            : 'w-2 bg-slate-400/70 hover:bg-slate-600'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="absolute bottom-3 right-3.5 z-20 px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-mono font-bold">
+                    {activeIdx + 1} / {safeImages.length}
+                  </div>
+                )}
               </>
             )}
           </div>

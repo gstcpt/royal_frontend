@@ -1270,7 +1270,8 @@ export default function PosTerminalPage() {
               </div>
             )}
             <div
-              className="mx-auto transition-all"
+              id="royal-print-bon"
+              className="mx-auto space-y-3 transition-all"
               style={{
                 maxWidth:
                   activePrinter?.paperSize === '58mm'
@@ -1284,27 +1285,33 @@ export default function PosTerminalPage() {
               docCode="TK"
               docTitle="TICKET DE CAISSE SHOWROOM"
               reference={receipt.receiptNumber || 'TK-SHOWROOM'}
-              date={receipt.createdAt}
+              date={receipt.dateTime || receipt.createdAt}
               status={receipt.status || 'PAYÉ'}
+              paperFormatOverride={activePrinter?.paperSize}
             />
-            <div className="p-4 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6] space-y-1">
-              <div className="font-black text-sm text-[#1D232E]">{receipt.pos?.name}</div>
+            <div className="p-3 rounded-xl bg-[var(--royal-bg,#FBF9F4)] border border-[var(--royal-border,#E6E1D6)] space-y-1 text-[11px]">
+              <div className="font-black text-xs text-[var(--royal-ink,#1D232E)]">{receipt.pos?.name}</div>
               <div className="text-slate-500">Client : {receipt.customer?.name}</div>
               <div className="text-slate-500">Opérateur : {receipt.cashier?.name}</div>
             </div>
             <div className="divide-y divide-slate-100">
               {(receipt.items || []).map((it: any, i: number) => (
-                <div key={i} className="py-2 flex justify-between">
+                <div key={i} className="py-2 flex justify-between gap-2 text-xs">
                   <span>{it.quantity} × {it.name}</span>
-                  <span className="font-mono font-bold">{formatTndCurrency(it.lineTotal)}</span>
+                  <span className="font-mono font-bold shrink-0">{formatTndCurrency(it.lineTotal)}</span>
                 </div>
               ))}
             </div>
-            <div className="pt-3 border-t border-slate-200 flex justify-between font-black text-sm text-[#9A7414]">
-              <span>TOTAL TTC</span>
+            <div className="pt-3 border-t border-slate-200 flex justify-between font-black text-sm text-[var(--royal-primary,#C59B27)]">
+              <span className="text-[var(--royal-ink,#1D232E)]">TOTAL TTC</span>
               <span className="font-mono">{formatTndCurrency(receipt.totals?.netPayable || 0)}</span>
             </div>
-            <DocumentPrintFooter docCode="TK" reference={receipt.receiptNumber || 'TK-SHOWROOM'} />
+            <DocumentPrintFooter
+              docCode="TK"
+              reference={receipt.receiptNumber || 'TK-SHOWROOM'}
+              paperFormatOverride={activePrinter?.paperSize}
+              ticketToken={receipt.ticketToken}
+            />
             </div>
           </div>
         )}
@@ -1417,6 +1424,7 @@ export default function PosTerminalPage() {
             </div>
           )}
           <div
+            id="royal-print-bon"
             className="mx-auto space-y-3 transition-all"
             style={{
               maxWidth:
@@ -1433,6 +1441,7 @@ export default function PosTerminalPage() {
             reference="APERCU-PROFORMA"
             date={new Date().toISOString()}
             status="AVANT VALIDATION"
+            paperFormatOverride={activePrinter?.paperSize}
           />
           <div className="p-4 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6] space-y-1">
             <div className="font-black text-sm text-[#1D232E]">
@@ -1468,7 +1477,11 @@ export default function PosTerminalPage() {
             <span>NET À PAYER (PROFORMA)</span>
             <span className="font-mono">{formatTndCurrency(netTotal)}</span>
           </div>
-          <DocumentPrintFooter docCode="TK" reference="APERCU-PROFORMA" />
+          <DocumentPrintFooter
+            docCode="TK"
+            reference="APERCU-PROFORMA"
+            paperFormatOverride={activePrinter?.paperSize}
+          />
           </div>
         </div>
       </Modal>

@@ -65,18 +65,19 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const seo = await fetchServerSeoSnapshot();
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className="min-h-screen antialiased bg-[var(--royal-bg)] text-[var(--royal-ink)]">
         <CmsConfigProvider>
           <PwaRegistrar />
           <Suspense fallback={null}>
-            <MarketingPixelsTracker />
+            <MarketingPixelsTracker initialConfig={seo.pixelsConfig} />
           </Suspense>
           {children}
         </CmsConfigProvider>

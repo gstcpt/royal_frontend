@@ -11,6 +11,7 @@ export interface ServerSeoSnapshot {
   seoKeywords: string;
   canonicalBaseUrl: string;
   robotsIndex: boolean;
+  pixelsConfig?: Record<string, any>;
 }
 
 const COLLISION_BACKEND_HOSTS = new Set([
@@ -117,6 +118,7 @@ export async function fetchServerSeoSnapshot(): Promise<ServerSeoSnapshot> {
       seoKeywords: String(pix.seoKeywords || '').trim() || DEFAULT_SEO_SNAPSHOT.seoKeywords,
       canonicalBaseUrl: resolveCanonicalOrigin(pix.canonicalBaseUrl),
       robotsIndex: pix.robotsIndex !== false,
+      pixelsConfig: pix && typeof pix === 'object' ? pix : undefined,
     };
   } catch {
     return DEFAULT_SEO_SNAPSHOT;
