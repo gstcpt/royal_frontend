@@ -70,6 +70,12 @@ const INITIAL_STATE: MarketingPixelsConfig = {
   trackPurchase: true,
   trackWishlist: true,
   trackViewContent: true,
+  metaCatalogEnabled: true,
+  metaCatalogId: '',
+  metaCatalogFeedToken: '',
+  metaCatalogIncludeOutOfStock: true,
+  metaCatalogCurrency: 'TND',
+  metaCatalogDefaultCategory: 'Home & Garden > Kitchen & Dining > Kitchen Appliances',
 };
 
 const PIXELS_GUIDE_STEPS: ViewGuideStep[] = [
@@ -614,6 +620,112 @@ export default function MarketingPixelsSeoPage() {
                 value={form.metaTestEventCode || ''}
                 onChange={(e) => setForm((p) => ({ ...p, metaTestEventCode: e.target.value }))}
               />
+            </div>
+
+            {/* Dynamic Meta Catalog Feed & Microdata Config */}
+            <div className="pt-3 border-t border-[#E6E1D6] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-[#1D232E]">
+                    Catalogue Produits Meta (Commerce Manager &amp; Microdata)
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Synchronise vos articles avec le Pixel via flux CSV dynamique et balises Schema.org / OG SSR.
+                  </p>
+                </div>
+                <Toggle
+                  compact
+                  size="sm"
+                  ariaLabel="Activer le flux Catalogue Meta"
+                  checked={form.metaCatalogEnabled !== false}
+                  onChange={(v) => setForm((p) => ({ ...p, metaCatalogEnabled: v }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Meta Catalog ID (Optionnel)"
+                  placeholder="ex: 123456789012345"
+                  value={form.metaCatalogId || ''}
+                  onChange={(e) => setForm((p) => ({ ...p, metaCatalogId: e.target.value }))}
+                />
+                <Input
+                  type="password"
+                  label="Jeton Secret Flux CSV (Optionnel)"
+                  placeholder="Laisser vide pour accès public ou saisir un secret"
+                  value={form.metaCatalogFeedToken || ''}
+                  onChange={(e) => setForm((p) => ({ ...p, metaCatalogFeedToken: e.target.value }))}
+                />
+                <Input
+                  label="Devise Catalogue (ISO 4217)"
+                  placeholder="TND"
+                  value={form.metaCatalogCurrency || 'TND'}
+                  onChange={(e) => setForm((p) => ({ ...p, metaCatalogCurrency: e.target.value.toUpperCase() }))}
+                />
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E6E1D6]">
+                  <span className="text-xs font-semibold text-[#1D232E]">Inclure articles en rupture</span>
+                  <Toggle
+                    compact
+                    size="sm"
+                    ariaLabel="Inclure articles en rupture dans le flux Meta"
+                    checked={form.metaCatalogIncludeOutOfStock !== false}
+                    onChange={(v) => setForm((p) => ({ ...p, metaCatalogIncludeOutOfStock: v }))}
+                  />
+                </div>
+              </div>
+
+              <Input
+                label="Catégorie Google / Meta par défaut"
+                placeholder="Home & Garden > Kitchen & Dining > Kitchen Appliances"
+                value={form.metaCatalogDefaultCategory || ''}
+                onChange={(e) => setForm((p) => ({ ...p, metaCatalogDefaultCategory: e.target.value }))}
+              />
+
+              {(() => {
+                const origin =
+                  (form.canonicalBaseUrl || '').trim().replace(/\/+$/, '') ||
+                  (typeof window !== 'undefined' ? window.location.origin : 'https://royalelectro.tn');
+                const tok = String(form.metaCatalogFeedToken || '').trim();
+                const feedUrl = `${origin}/api/v1/products/meta-catalog.csv${
+                  tok && tok !== '********' ? `?token=${encodeURIComponent(tok)}` : ''
+                }`;
+                return (
+                  <div className="p-3 rounded-xl bg-white border border-[#E6E1D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        URL du Flux Catalogue Meta (Data Feed)
+                      </div>
+                      <div className="text-xs font-mono text-[#1D232E] truncate">{feedUrl}</div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(feedUrl);
+                            setToast({
+                              text: 'URL du flux Catalogue Meta copiée.',
+                              type: 'success',
+                            });
+                          }
+                        }}
+                      >
+                        Copier l&apos;URL
+                      </Button>
+                      <a
+                        href={feedUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-xl bg-[#FBF6E8] border border-[#E6D6A6] text-xs font-bold text-[#9A7414] hover:bg-[#C59B27] hover:text-white transition"
+                      >
+                        Aperçu CSV
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

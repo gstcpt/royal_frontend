@@ -28,6 +28,12 @@ export interface MarketingPixelsConfig {
   trackPurchase: boolean;
   trackWishlist: boolean;
   trackViewContent: boolean;
+  metaCatalogEnabled?: boolean;
+  metaCatalogId?: string;
+  metaCatalogFeedToken?: string;
+  metaCatalogIncludeOutOfStock?: boolean;
+  metaCatalogCurrency?: string;
+  metaCatalogDefaultCategory?: string;
 }
 
 const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
@@ -55,6 +61,12 @@ const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
   trackPurchase: true,
   trackWishlist: true,
   trackViewContent: true,
+  metaCatalogEnabled: true,
+  metaCatalogId: '',
+  metaCatalogFeedToken: '',
+  metaCatalogIncludeOutOfStock: true,
+  metaCatalogCurrency: 'TND',
+  metaCatalogDefaultCategory: 'Home & Garden > Kitchen & Dining > Kitchen Appliances',
 };
 
 function isValidMetaVerificationToken(raw?: string | null): boolean {
