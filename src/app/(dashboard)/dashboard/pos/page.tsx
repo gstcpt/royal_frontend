@@ -1134,7 +1134,7 @@ export default function PosTerminalPage() {
               Cliquez sur un article à gauche pour l&apos;ajouter à la vente showroom.
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[42vh] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
               {cart.map((line) => (
                 <div
                   key={line.variantId}
@@ -1183,71 +1183,6 @@ export default function PosTerminalPage() {
               ))}
             </div>
           )}
-
-          {/* Mode de Règlement (Dropdown) */}
-          <div className="pt-2 border-t border-slate-100">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-[#C59B27]" />
-              <span>Mode de Règlement</span>
-            </label>
-            <Select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'CARD' | 'CHECK')}
-              options={[
-                { value: 'CASH', label: 'Espèces (Comptant)' },
-                { value: 'CARD', label: 'Carte Bancaire / TPE' },
-                { value: 'CHECK', label: 'Chèque' },
-              ]}
-            />
-          </div>
-
-          {/* Code Promo */}
-          <div className="pt-2 border-t border-slate-100 space-y-2">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-[#C59B27]" />
-              <span>Code Promo / Remise Coupon</span>
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={couponCodeInput}
-                onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
-                placeholder="Ex: ROYAL10"
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs font-mono font-bold text-[#1D232E] focus:outline-none focus:border-[#C59B27]"
-              />
-              {appliedCoupon ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={() => {
-                    setAppliedCoupon(null);
-                    setCouponCodeInput('');
-                  }}
-                  title="Retirer le code promo"
-                >
-                  <X className="w-3.5 h-3.5 text-rose-500" />
-                  <span>Retirer</span>
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={handleApplyCoupon}
-                  disabled={validatingCoupon || !couponCodeInput.trim() || cart.length === 0}
-                >
-                  <span>{validatingCoupon ? '...' : 'Appliquer'}</span>
-                </Button>
-              )}
-            </div>
-            {appliedCoupon && (
-              <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                <span>Coupon actif : {appliedCoupon.code}</span>
-                <span className="font-mono">-{formatTndCurrency(couponDiscount)}</span>
-              </div>
-            )}
-          </div>
 
           {/* Total & Validate CTA */}
           <div className="pt-4 border-t border-slate-100 space-y-3">
@@ -1608,6 +1543,54 @@ export default function PosTerminalPage() {
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
             />
           )}
+
+          {/* Code Promo / Remise Coupon */}
+          <div className="pt-3 border-t border-slate-100 space-y-2">
+            <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-[#C59B27]" />
+              <span>Code Promo / Remise Coupon</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={couponCodeInput}
+                onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                placeholder="Ex: ROYAL10"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs font-mono font-bold text-[#1D232E] focus:outline-none focus:border-[#C59B27]"
+              />
+              {appliedCoupon ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    setAppliedCoupon(null);
+                    setCouponCodeInput('');
+                  }}
+                  title="Retirer le code promo"
+                >
+                  <X className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Retirer</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={validatingCoupon || !couponCodeInput.trim() || cart.length === 0}
+                >
+                  <span>{validatingCoupon ? '...' : 'Appliquer'}</span>
+                </Button>
+              )}
+            </div>
+            {appliedCoupon && (
+              <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+                <span>Coupon actif : {appliedCoupon.code}</span>
+                <span className="font-mono">-{formatTndCurrency(couponDiscount)}</span>
+              </div>
+            )}
+          </div>
         </div>
       </Modal>
 
