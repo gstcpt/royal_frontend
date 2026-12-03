@@ -255,10 +255,18 @@ export default function ArticleDetailPage() {
     const isPromo = discount !== null && discount > 0 && discount < baseSelling;
     const effectiveBase = isPromo ? discount : baseSelling;
 
-    let computedPrice = effectiveBase;
-    if (selectedVariant?.sellingPrice && Number(selectedVariant.sellingPrice) > 0) {
-      computedPrice = Number(selectedVariant.sellingPrice);
-    }
+    const variantAdjRaw = Number(
+      selectedVariant?.priceAdjustment ??
+        (selectedVariant as any)?.attributesJson?.priceAdjustment ??
+        0,
+    );
+    const variantAdj = Number.isFinite(variantAdjRaw) ? variantAdjRaw : 0;
+    const computedPrice =
+      variantAdj !== 0
+        ? Math.max(0, effectiveBase + variantAdj)
+        : selectedVariant?.sellingPrice && Number(selectedVariant.sellingPrice) > 0
+        ? Number(selectedVariant.sellingPrice)
+        : effectiveBase;
 
     return {
       activePrice: computedPrice,
@@ -698,14 +706,10 @@ export default function ArticleDetailPage() {
                     const isSelected = selectedVariantId === v.id;
                     const colorHex = v.attributesJson?.colorHex;
                     const colorLabel = v.attributesJson?.couleur || v.attributesJson?.color;
-                    const effectiveBase =
-                      hasPromo && product.discountPrice
-                        ? Number(product.discountPrice)
-                        : Number(product.sellingPrice);
-                    let adjustment = 0;
-                    if (v.sellingPrice && Number(v.sellingPrice) > 0) {
-                      adjustment = Number(v.sellingPrice) - effectiveBase;
-                    }
+                    const rawAdj = Number(
+                      v.priceAdjustment ?? (v as any).attributesJson?.priceAdjustment ?? 0,
+                    );
+                    const adjustment = Number.isFinite(rawAdj) ? rawAdj : 0;
 
                     return (
                       <button
@@ -728,7 +732,7 @@ export default function ArticleDetailPage() {
                         <div>
                           <div className="font-bold leading-tight">{v.name}</div>
                           <div className="text-[10px] opacity-75 font-mono">
-                            {formatPriceAdjustment(adjustment, 'TND')}
+                            {adjustment !== 0 ? formatPriceAdjustment(adjustment, 'TND') : 'Inclus'}
                           </div>
                         </div>
                       </button>

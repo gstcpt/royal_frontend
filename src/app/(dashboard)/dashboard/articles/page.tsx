@@ -169,6 +169,7 @@ interface VariantFormItem {
   color?: string;
   colorHex?: string;
   power?: string;
+  priceAdjustment?: number;
   sellingPrice?: number;
   purchasePrice?: number;
   stock?: number;
@@ -262,6 +263,8 @@ export default function DashboardArticlesPage() {
   // Auto-play slideshow state for split & matrix modes
   const [autoPlayImages, setAutoPlayImages] = React.useState(false);
   const [slideTick, setSlideTick] = React.useState(0);
+  const [editingVariantIdx, setEditingVariantIdx] = React.useState<number | null>(null);
+  const [editingVariantDraft, setEditingVariantDraft] = React.useState<VariantFormItem | null>(null);
 
   // Grid / Split image navigation & Lightbox State
   const [productImageIndices, setProductImageIndices] = React.useState<Record<string, number>>({});
@@ -323,7 +326,7 @@ export default function DashboardArticlesPage() {
       color: '',
       colorHex: '',
       power: '',
-      sellingPrice: 0,
+      priceAdjustment: 0,
     },
     characteristics: {} as Record<string, any>,
     slug: '',
@@ -375,8 +378,8 @@ export default function DashboardArticlesPage() {
   const handleGenerateVariantCombinations = () => {
     if (configuredVariantAxes.length === 0) return;
 
-    let combos: { labels: string[]; colors: string[]; sizes: string[]; powers: string[] }[] = [
-      { labels: [], colors: [], sizes: [], powers: [] },
+    let combos: { labels: string[]; colors: string[]; colorHexes: string[]; sizes: string[]; powers: string[] }[] = [
+      { labels: [], colors: [], colorHexes: [], sizes: [], powers: [] },
     ];
 
     for (const axis of configuredVariantAxes) {
@@ -393,6 +396,7 @@ export default function DashboardArticlesPage() {
           nextCombos.push({
             labels: [...current.labels, val.label],
             colors: isColor ? [...current.colors, val.label] : current.colors,
+            colorHexes: isColor && val.colorHex ? [...current.colorHexes, val.colorHex] : current.colorHexes,
             sizes: isSize ? [...current.sizes, val.label] : current.sizes,
             powers: isPower ? [...current.powers, val.label] : current.powers,
           });
@@ -411,9 +415,10 @@ export default function DashboardArticlesPage() {
         name: name,
         sku: `${formData.sku || 'ART'}-${skuSuffix || idx + 1}`,
         color: combo.colors[0] || '',
+        colorHex: combo.colorHexes[0] || '',
         size: combo.sizes[0] || '',
         power: combo.powers[0] || '',
-        sellingPrice: formData.sellingPrice,
+        priceAdjustment: 0,
       };
     });
 
@@ -534,7 +539,7 @@ export default function DashboardArticlesPage() {
         color: '',
         colorHex: '',
         power: '',
-        sellingPrice: 0,
+        priceAdjustment: 0,
       },
       characteristics: {},
       slug: '',
@@ -593,11 +598,11 @@ export default function DashboardArticlesPage() {
         id: v.id,
         sku: v.sku,
         name: v.name,
-        size: v.attributesJson?.size,
-        color: v.attributesJson?.color,
-        colorHex: v.attributesJson?.colorHex,
-        power: v.attributesJson?.power,
-        sellingPrice: Number(v.sellingPrice) || product.sellingPrice,
+        size: v.attributesJson?.size || v.attributesJson?.capacite || '',
+        color: v.attributesJson?.color || v.attributesJson?.couleur || '',
+        colorHex: v.attributesJson?.colorHex || '',
+        power: v.attributesJson?.power || v.attributesJson?.configuration || '',
+        priceAdjustment: Number(v.priceAdjustment ?? v.attributesJson?.priceAdjustment ?? 0) || 0,
       })),
       newVariant: {
         sku: '',
@@ -606,7 +611,7 @@ export default function DashboardArticlesPage() {
         color: '',
         colorHex: '',
         power: '',
-        sellingPrice: 0,
+        priceAdjustment: 0,
       },
       characteristics: { ...(product.dimensionsJson || {}) },
       slug: product.slug || generateSlug(product.name || ''),
@@ -718,10 +723,10 @@ export default function DashboardArticlesPage() {
   };
 
   const handleAddVariant = () => {
-    const { sku, name, size, color, colorHex, power, sellingPrice } = formData.newVariant;
+    const { sku, name, size, color, colorHex, power, priceAdjustment } = formData.newVariant;
     if (!name.trim()) return;
     const vSku = sku.trim() || `${formData.sku}-${formData.variants.length + 1}`;
-    const vPrice = Number(sellingPrice) > 0 ? Number(sellingPrice) : formData.sellingPrice;
+    const vAdj = Number.isFinite(Number(priceAdjustment)) ? Number(priceAdjustment) : 0;
 
     setFormData((prev) => ({
       ...prev,
@@ -734,18 +739,63 @@ export default function DashboardArticlesPage() {
           color: color?.trim(),
           colorHex: colorHex || undefined,
           power: power?.trim(),
-          sellingPrice: vPrice,
+          priceAdjustment: vAdj,
         },
       ],
-      newVariant: { sku: '', name: '', size: '', color: '', colorHex: '', power: '', sellingPrice: 0 },
+      newVariant: { sku: '', name: '', size: '', color: '', colorHex: '', power: '', priceAdjustment: 0 },
     }));
   };
 
   const handleRemoveVariant = (index: number) => {
+    if (editingVariantIdx === index) {
+      setEditingVariantIdx(null);
+      setEditingVariantDraft(null);
+    } else if (editingVariantIdx !== null && editingVariantIdx > index) {
+      setEditingVariantIdx(editingVariantIdx - 1);
+    }
     setFormData((prev) => ({
       ...prev,
       variants: prev.variants.filter((_, i) => i !== index),
     }));
+  };
+
+  const handleStartEditVariant = (index: number) => {
+    const target = formData.variants[index];
+    if (!target) return;
+    setEditingVariantIdx(index);
+    setEditingVariantDraft({
+      ...target,
+      priceAdjustment: Number(target.priceAdjustment || 0),
+    });
+  };
+
+  const handleSaveEditVariant = () => {
+    if (editingVariantIdx === null || !editingVariantDraft) return;
+    if (!editingVariantDraft.name.trim()) return;
+    const adj = Number(editingVariantDraft.priceAdjustment || 0);
+    const updatedRow: VariantFormItem = {
+      ...editingVariantDraft,
+      name: editingVariantDraft.name.trim(),
+      sku:
+        editingVariantDraft.sku.trim() ||
+        `${formData.sku || 'ART'}-${editingVariantIdx + 1}`,
+      size: editingVariantDraft.size?.trim() || '',
+      color: editingVariantDraft.color?.trim() || '',
+      colorHex: editingVariantDraft.colorHex?.trim() || '',
+      power: editingVariantDraft.power?.trim() || '',
+      priceAdjustment: Number.isFinite(adj) ? adj : 0,
+    };
+    setFormData((prev) => ({
+      ...prev,
+      variants: prev.variants.map((v, i) => (i === editingVariantIdx ? updatedRow : v)),
+    }));
+    setEditingVariantIdx(null);
+    setEditingVariantDraft(null);
+  };
+
+  const handleCancelEditVariant = () => {
+    setEditingVariantIdx(null);
+    setEditingVariantDraft(null);
   };
 
   // Submit article creation/update
@@ -815,22 +865,31 @@ export default function DashboardArticlesPage() {
       })),
       variants:
         formData.variants.length > 0
-          ? formData.variants.map((v) => ({
-              sku: v.sku,
-              name: v.name,
-              sellingPrice: Number(v.sellingPrice) || Number(formData.sellingPrice),
-              attributesJson: {
-                ...(v.size ? { size: v.size } : {}),
-                ...(v.color ? { color: v.color } : {}),
-                ...(v.power ? { power: v.power } : {}),
-              },
-            }))
+          ? formData.variants.map((v) => {
+              const adj = Number(v.priceAdjustment || 0);
+              const cleanAdj = Number.isFinite(adj) ? adj : 0;
+              const isExistingDbId =
+                v.id && !v.id.startsWith('gen-var-') && !v.id.startsWith('var-');
+              return {
+                ...(isExistingDbId ? { id: v.id } : {}),
+                sku: v.sku,
+                name: v.name,
+                priceAdjustment: cleanAdj,
+                attributesJson: {
+                  ...(v.size ? { size: v.size } : {}),
+                  ...(v.color ? { color: v.color, couleur: v.color } : {}),
+                  ...(v.colorHex ? { colorHex: v.colorHex } : {}),
+                  ...(v.power ? { power: v.power } : {}),
+                  priceAdjustment: cleanAdj,
+                },
+              };
+            })
           : [
               {
                 sku: `${formData.sku}-STD`,
                 name: 'Standard',
-                sellingPrice: Number(formData.sellingPrice),
-                attributesJson: { standard: true },
+                priceAdjustment: 0,
+                attributesJson: { standard: true, priceAdjustment: 0 },
               },
             ],
     };
@@ -2784,17 +2843,17 @@ export default function DashboardArticlesPage() {
                     </div>
                     <div>
                       <Input
-                        label="Prix Spécifique TND"
+                        label="Prix Supplémentaire (+ TND)"
                         type="number"
                         step="0.001"
-                        placeholder={formData.sellingPrice ? `${formData.sellingPrice} TND` : 'Prix en TND'}
-                        value={formData.newVariant.sellingPrice || ''}
+                        placeholder="0.000 (Inclus)"
+                        value={formData.newVariant.priceAdjustment ?? 0}
                         onChange={(e) =>
                           setFormData({
                             ...formData,
                             newVariant: {
                               ...formData.newVariant,
-                              sellingPrice: parseFloat(e.target.value) || 0,
+                              priceAdjustment: parseFloat(e.target.value) || 0,
                             },
                           })
                         }
@@ -2834,48 +2893,160 @@ export default function DashboardArticlesPage() {
                     </div>
                   ) : (
                     <div className="border border-neutral-200 rounded-2xl overflow-hidden divide-y divide-neutral-100 bg-white shadow-2xs">
-                      {formData.variants.map((v, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3.5 flex items-center justify-between text-xs hover:bg-neutral-50/60 transition"
-                        >
-                          <div className="flex items-center gap-3">
-                            {v.colorHex ? (
-                              <span
-                                className="w-5 h-5 rounded-full border border-black/20 shadow-2xs shrink-0"
-                                style={{ backgroundColor: v.colorHex }}
-                              />
-                            ) : (
-                              <div className="w-7 h-7 rounded-xl bg-neutral-100 flex items-center justify-center text-neutral-600 shrink-0 font-bold text-[10px]">
-                                {idx + 1}
+                      {formData.variants.map((v, idx) => {
+                        const isEditingRow = editingVariantIdx === idx && editingVariantDraft !== null;
+                        const adjVal = Number(v.priceAdjustment || 0);
+                        const effectivePreview = Math.max(0, Number(formData.sellingPrice || 0) + adjVal);
+
+                        if (isEditingRow && editingVariantDraft) {
+                          return (
+                            <div key={v.id || idx} className="p-4 bg-[#FBF9F4] space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A7414]">
+                                  Modifier la déclinaison #{idx + 1}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={handleSaveEditVariant}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Enregistrer</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={handleCancelEditVariant}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-[11px] font-bold transition cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                    <span>Annuler</span>
+                                  </button>
+                                </div>
                               </div>
-                            )}
-                            <div>
-                              <div className="font-bold text-neutral-950 text-xs">{v.name}</div>
-                              <div className="text-[11px] text-neutral-400 font-mono flex items-center gap-2 mt-0.5">
-                                <span>SKU: {v.sku}</span>
-                                {v.size && <span>• {v.size}</span>}
-                                {v.color && <span>• {v.color}</span>}
-                                {v.power && <span>• {v.power}</span>}
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <Input
+                                  label="Libellé *"
+                                  value={editingVariantDraft.name}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({ ...editingVariantDraft, name: e.target.value })
+                                  }
+                                />
+                                <Input
+                                  label="SKU *"
+                                  value={editingVariantDraft.sku}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({ ...editingVariantDraft, sku: e.target.value })
+                                  }
+                                />
+                                <Input
+                                  label="Prix Supplémentaire (+ TND)"
+                                  type="number"
+                                  step="0.001"
+                                  value={editingVariantDraft.priceAdjustment ?? 0}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({
+                                      ...editingVariantDraft,
+                                      priceAdjustment: parseFloat(e.target.value) || 0,
+                                    })
+                                  }
+                                />
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                <Input
+                                  label="Dimension / Format"
+                                  value={editingVariantDraft.size || ''}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({ ...editingVariantDraft, size: e.target.value })
+                                  }
+                                />
+                                <Input
+                                  label="Coloris"
+                                  value={editingVariantDraft.color || ''}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({ ...editingVariantDraft, color: e.target.value })
+                                  }
+                                />
+                                <Input
+                                  label="Couleur Hex"
+                                  placeholder="#171717"
+                                  value={editingVariantDraft.colorHex || ''}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({ ...editingVariantDraft, colorHex: e.target.value })
+                                  }
+                                />
+                                <Input
+                                  label="Puissance / Config"
+                                  value={editingVariantDraft.power || ''}
+                                  onChange={(e) =>
+                                    setEditingVariantDraft({ ...editingVariantDraft, power: e.target.value })
+                                  }
+                                />
                               </div>
                             </div>
-                          </div>
+                          );
+                        }
 
-                          <div className="flex items-center gap-4">
-                            <span className="font-bold text-neutral-950 bg-neutral-100 px-2.5 py-1 rounded-lg">
-                              {formatTndCurrency(v.sellingPrice || formData.sellingPrice)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveVariant(idx)}
-                              className="text-neutral-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition"
-                              title="Supprimer la variante"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                        return (
+                          <div
+                            key={v.id || idx}
+                            className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-neutral-50/60 transition"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {v.colorHex ? (
+                                <span
+                                  className="w-5 h-5 rounded-full border border-black/20 shadow-2xs shrink-0"
+                                  style={{ backgroundColor: v.colorHex }}
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-xl bg-neutral-100 flex items-center justify-center text-neutral-600 shrink-0 font-bold text-[10px]">
+                                  {idx + 1}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="font-bold text-neutral-950 text-xs truncate">{v.name}</div>
+                                <div className="text-[11px] text-neutral-400 font-mono flex flex-wrap items-center gap-2 mt-0.5">
+                                  <span>SKU: {v.sku}</span>
+                                  {v.size && <span>• {v.size}</span>}
+                                  {v.color && <span>• {v.color}</span>}
+                                  {v.power && <span>• {v.power}</span>}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <span
+                                className={`font-mono font-bold px-2.5 py-1 rounded-lg border text-[11px] ${
+                                  adjVal !== 0
+                                    ? 'bg-[#FBF6E8] text-[#9A7414] border-[#E6D6A6]'
+                                    : 'bg-neutral-50 text-neutral-600 border-neutral-200'
+                                }`}
+                                title={`Prix final estimé : ${formatTndCurrency(effectivePreview)}`}
+                              >
+                                {adjVal === 0
+                                  ? '+0.000 TND · Inclus'
+                                  : `${adjVal > 0 ? '+' : ''}${adjVal.toFixed(3)} TND`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditVariant(idx)}
+                                className="text-neutral-500 hover:text-[#9A7414] p-1.5 rounded-lg hover:bg-[#FBF6E8] transition cursor-pointer"
+                                title="Modifier la variante"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveVariant(idx)}
+                                className="text-neutral-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                                title="Supprimer la variante"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
