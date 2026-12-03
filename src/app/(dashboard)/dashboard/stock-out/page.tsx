@@ -532,14 +532,19 @@ export default function StockOutPage() {
             <option value="AUTOMATIC">Automatique (Auto Bon de Sortie)</option>
             <option value="MANUAL">Manuel (Validation Clôture POS)</option>
           </select>
-          <input
-            type="number"
-            min="1"
-            value={lowStockDefaultAlert}
-            onChange={(e) => setLowStockDefaultAlert(e.target.value)}
-            title="Seuil alerte stock bas"
-            className="w-20 px-2.5 py-1.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4] font-mono text-xs font-bold text-[#1D232E]"
-          />
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]">
+            <span className="text-[11px] font-bold text-slate-600 whitespace-nowrap">
+              Seuil alerte stock bas :
+            </span>
+            <input
+              type="number"
+              min="1"
+              value={lowStockDefaultAlert}
+              onChange={(e) => setLowStockDefaultAlert(e.target.value)}
+              title="Seuil alerte stock bas"
+              className="w-16 px-2 py-0.5 rounded-lg border border-[#E6E1D6] bg-white font-mono text-xs font-bold text-[#1D232E]"
+            />
+          </label>
           <Button
             type="button"
             variant="gold"

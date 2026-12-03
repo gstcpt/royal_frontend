@@ -12,6 +12,7 @@ import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { HeaderInboxPopovers } from '@/components/dashboard/HeaderInboxPopovers';
 import { GovernancePushMonitor } from '@/components/dashboard/GovernancePushMonitor';
+import { TopNavbarPosMenu, TopNavbarUserMenu } from '@/components/dashboard/TopNavbarMenus';
 import {
   DashboardVisibilityProvider,
   resolveRouteVisibility,
@@ -1478,7 +1479,7 @@ function DashboardLayoutInner({
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-[var(--royal-border)] px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)] no-print print:hidden">
+        <header className="h-16 bg-white border-b border-[var(--royal-border)] px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.03)] no-print print:hidden">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -1523,33 +1524,19 @@ function DashboardLayoutInner({
 
             <HeaderInboxPopovers isClientOnly={isClient} />
             <GovernancePushMonitor isHighRanked={isRoot || isSuperAdmin} />
+            {pathname === '/dashboard/pos' && (
+              <TopNavbarPosMenu isHighRanked={isRoot || isSuperAdmin} />
+            )}
 
-            <Link
-              href="/"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--royal-primary)]/35 bg-[var(--royal-gold-light)] text-[var(--royal-primary)] hover:bg-[var(--royal-primary)] hover:text-white text-[11px] font-bold transition"
-            >
-              <Store className="w-3.5 h-3.5" />
-              <span>{t('dashboard.public_shop')}</span>
-            </Link>
-
-            <div className="hidden md:flex items-center gap-1.5 text-slate-500">
-              <ShieldCheck className="w-4 h-4 text-[var(--royal-primary)]" />
-              <span>{t('dashboard.encrypted_session')}</span>
-            </div>
-
-            <div className="h-4 w-px bg-[#E6E1D6] hidden md:block" />
-
-            <div className="text-slate-700 font-medium hidden lg:inline">{user.email}</div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-red-50 text-slate-700 hover:text-red-700 text-[11px] font-semibold transition border border-[#CBD5E1] hover:border-red-200 cursor-pointer shrink-0"
-              title={t('dashboard.logout')}
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t('dashboard.logout')}</span>
-            </button>
+            <TopNavbarUserMenu
+              user={user}
+              primaryRole={primaryRole}
+              roleBadgeClass={getRoleBadgeStyle(primaryRole)}
+              publicShopLabel={t('dashboard.public_shop')}
+              encryptedLabel={t('dashboard.encrypted_session')}
+              logoutLabel={t('dashboard.logout')}
+              onLogout={handleLogout}
+            />
           </div>
         </header>
 
