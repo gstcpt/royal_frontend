@@ -142,6 +142,7 @@ export default function PosTerminalPage() {
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
   const [isPrePrintOpen, setIsPrePrintOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<any>(null);
@@ -825,6 +826,7 @@ export default function PosTerminalPage() {
         localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(nextQ));
       }
       setReceipt(offlineTicket.previewPayload);
+      setIsCheckoutModalOpen(false);
       setCart([]);
       setAmountTendered('');
       setPaymentReference('');
@@ -847,6 +849,7 @@ export default function PosTerminalPage() {
 
       const payload = res?.data ?? res;
       setReceipt(payload);
+      setIsCheckoutModalOpen(false);
       setCart([]);
       setAmountTendered('');
       setPaymentReference('');
@@ -976,7 +979,7 @@ export default function PosTerminalPage() {
       /* Main Split Workspace: Articles scroll naturally with page, Right Ticket stays sticky */
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Real Stock Catalog Grid (Natural Page Scroll) */}
-        <div className="lg:col-span-7 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5">
+        <div className="lg:col-span-7 mt-0 self-start bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[#C59B27] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1106,8 +1109,8 @@ export default function PosTerminalPage() {
           )}
         </div>
 
-        {/* Right: Ticket, Client, Payment & Status (Sticky, only selected items list scrolls) */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5 lg:sticky lg:top-4 self-start">
+        {/* Right: Ticket, Payment Method, Promo & Validate CTA (Sticky, only selected items list scrolls) */}
+        <div className="lg:col-span-5 mt-0 bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-5 lg:sticky lg:top-20 self-start">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-heading font-extrabold text-[#1D232E] uppercase tracking-wider flex items-center gap-2">
               <ShoppingCart className="w-4 h-4 text-[#C59B27]" />
@@ -1131,7 +1134,7 @@ export default function PosTerminalPage() {
               Cliquez sur un article à gauche pour l&apos;ajouter à la vente showroom.
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[34vh] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[42vh] overflow-y-auto pr-1">
               {cart.map((line) => (
                 <div
                   key={line.variantId}
@@ -1181,145 +1184,25 @@ export default function PosTerminalPage() {
             </div>
           )}
 
-          {/* Client Section */}
-          <div className="space-y-3 pt-2 border-t border-slate-100">
-            <label className="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-[#C59B27]" />
-              <span>Informations Client Showroom</span>
+          {/* Mode de Règlement (Dropdown) */}
+          <div className="pt-2 border-t border-slate-100">
+            <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-[#C59B27]" />
+              <span>Mode de Règlement</span>
             </label>
-            <FilterDropdown
-              label="Client"
-              value={selectedCustomerId || 'ALL'}
-              allLabel="Passant / Saisie manuelle"
-              className="w-full"
-              buttonClassName="w-full justify-between !py-2.5 !rounded-xl"
-              menuClassName="w-full min-w-[260px]"
-              onChange={(val) => {
-                const id = val === 'ALL' ? '' : val;
-                setSelectedCustomerId(id);
-                const found = customers.find((c) => c.id === id);
-                if (found) {
-                  setCustomerName(found.name);
-                  setCustomerPhone(found.phone || '');
-                  setCustomerEmail(found.email || '');
-                } else {
-                  setCustomerName('Client Showroom');
-                  setCustomerPhone('');
-                  setCustomerEmail('');
-                }
-              }}
-              options={customers.map((c) => ({ value: c.id, label: c.label }))}
-              icon={<User className="w-3.5 h-3.5 text-[#C59B27]" />}
+            <Select
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'CARD' | 'CHECK')}
+              options={[
+                { value: 'CASH', label: 'Espèces (Comptant)' },
+                { value: 'CARD', label: 'Carte Bancaire / TPE' },
+                { value: 'CHECK', label: 'Chèque' },
+              ]}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="relative">
-                <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nom client *"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
-                />
-              </div>
-              <div className="relative">
-                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="Téléphone (Optionnel)"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
-                />
-              </div>
-            </div>
           </div>
-
-          {/* Fulfillment & Payment */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-            <div>
-              <label className="text-[11px] font-bold text-slate-600 mb-1 block">Statut / Remise</label>
-              <Select
-                value={fulfillmentMode}
-                onChange={(e) => setFulfillmentMode(e.target.value as any)}
-                options={[
-                  { value: 'IN_STORE_PICKUP', label: 'Retiré sur place (Livré)' },
-                  { value: 'PENDING_PICKUP', label: 'En attente de retrait' },
-                  { value: 'DELIVERY', label: 'Livraison à domicile' },
-                ]}
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-slate-600 mb-1 block">Mode de Règlement</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { id: 'CASH', label: 'Espèces', Icon: Banknote },
-                  { id: 'CARD', label: 'Carte', Icon: CreditCard },
-                  { id: 'CHECK', label: 'Chèque', Icon: FileText },
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setPaymentMethod(id as any)}
-                    className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
-                      paymentMethod === id
-                        ? 'bg-[var(--royal-primary)] text-[var(--royal-primary-text)] border-[var(--royal-primary)]'
-                        : 'bg-[#FBF9F4] text-slate-700 border-[#E6E1D6]'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {fulfillmentMode === 'DELIVERY' && (
-            <div className="relative">
-              <MapPin className="w-3.5 h-3.5 text-[#C59B27] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={deliveryAddress}
-                onChange={(e) => setDeliveryAddress(e.target.value)}
-                placeholder="Adresse complète de livraison en Tunisie..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
-              />
-            </div>
-          )}
-
-          {paymentMethod === 'CASH' ? (
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6]">
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Montant Remis (TND)</label>
-                <input
-                  type="number"
-                  step="0.001"
-                  value={amountTendered}
-                  onChange={(e) => setAmountTendered(e.target.value)}
-                  placeholder={netTotal.toFixed(3)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-[#E6E1D6] bg-white font-mono text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Monnaie à Rendre</label>
-                <div className="text-base font-black font-mono text-emerald-700 pt-1">
-                  {formatTndCurrency(changeDue)}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <input
-              type="text"
-              value={paymentReference}
-              onChange={(e) => setPaymentReference(e.target.value)}
-              placeholder={paymentMethod === 'CHECK' ? 'Numéro chèque & banque...' : 'Référence transaction TPE...'}
-              className="w-full px-3.5 py-2 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
-            />
-          )}
 
           {/* Code Promo */}
-          <div className="pt-3 border-t border-slate-100 space-y-2">
+          <div className="pt-2 border-t border-slate-100 space-y-2">
             <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-[#C59B27]" />
               <span>Code Promo / Remise Coupon</span>
@@ -1366,8 +1249,8 @@ export default function PosTerminalPage() {
             )}
           </div>
 
-          {/* Total & Submit CTA */}
-          <div className="pt-4 border-t border-slate-100 space-y-2.5">
+          {/* Total & Validate CTA */}
+          <div className="pt-4 border-t border-slate-100 space-y-3">
             {couponDiscount > 0 && (
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Sous-total articles</span>
@@ -1382,24 +1265,14 @@ export default function PosTerminalPage() {
             </div>
 
             <Button
-              variant="outline"
+              variant="gold"
               type="button"
-              className="w-full py-2.5 rounded-2xl text-xs font-bold border-[#E6E1D6] hover:border-[#C59B27] hover:bg-[#FBF9F4] text-[#1D232E]"
-              onClick={() => setIsPrePrintOpen(true)}
+              className="w-full py-3.5 rounded-2xl text-xs uppercase tracking-widest font-bold"
+              onClick={() => setIsCheckoutModalOpen(true)}
               disabled={cart.length === 0}
             >
-              <Printer className="w-4 h-4 text-[#C59B27]" />
-              <span>Aperçu & Imprimer Ticket (Avant Validation)</span>
-            </Button>
-
-            <Button
-              variant="gold"
-              className="w-full py-3.5 rounded-2xl text-xs uppercase tracking-widest font-bold"
-              onClick={handleCheckout}
-              disabled={submitting || cart.length === 0}
-            >
               <CheckCircle2 className="w-4 h-4" />
-              <span>{submitting ? 'Validation en cours...' : 'Valider la Commande & Encaisser'}</span>
+              <span>Valider la Commande</span>
             </Button>
           </div>
         </div>
@@ -1548,6 +1421,194 @@ export default function PosTerminalPage() {
             </div>
           )}
         </form>
+      </Modal>
+
+      {/* Validation Commande & Informations Client Modal */}
+      <Modal
+        isOpen={isCheckoutModalOpen}
+        onClose={() => !submitting && setIsCheckoutModalOpen(false)}
+        title="Validation Commande & Informations Client"
+        type="create"
+        size="lg"
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() => setIsCheckoutModalOpen(false)}
+              disabled={submitting}
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() => setIsPrePrintOpen(true)}
+              disabled={cart.length === 0 || submitting}
+            >
+              <Printer className="w-3.5 h-3.5 text-[#C59B27]" />
+              <span>Aperçu Ticket</span>
+            </Button>
+            <Button
+              variant="gold"
+              size="sm"
+              type="button"
+              onClick={handleCheckout}
+              disabled={submitting || cart.length === 0}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{submitting ? 'Validation...' : 'Valider & Imprimer Ticket'}</span>
+            </Button>
+          </div>
+        }
+      >
+        <div className="p-6 space-y-5">
+          {/* Compact Summary Bar */}
+          <div className="p-3.5 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#1D232E]">
+              <ShoppingCart className="w-4 h-4 text-[#C59B27]" />
+              <span>{cart.length} article(s) sélectionné(s)</span>
+              {appliedCoupon && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-mono">
+                  -{formatTndCurrency(couponDiscount)} ({appliedCoupon.code})
+                </span>
+              )}
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total TTC :</span>
+              <span className="text-lg font-heading font-black font-mono text-[#9A7414]">
+                {formatTndCurrency(netTotal)}
+              </span>
+            </div>
+          </div>
+
+          {/* Client Section */}
+          <div className="space-y-3">
+            <label className="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#C59B27]" />
+              <span>Informations Client Showroom</span>
+            </label>
+            <FilterDropdown
+              label="Client"
+              value={selectedCustomerId || 'ALL'}
+              allLabel="Passant / Saisie manuelle"
+              className="w-full"
+              buttonClassName="w-full justify-between !py-2.5 !rounded-xl"
+              menuClassName="w-full min-w-[260px]"
+              onChange={(val) => {
+                const id = val === 'ALL' ? '' : val;
+                setSelectedCustomerId(id);
+                const found = customers.find((c) => c.id === id);
+                if (found) {
+                  setCustomerName(found.name);
+                  setCustomerPhone(found.phone || '');
+                  setCustomerEmail(found.email || '');
+                } else {
+                  setCustomerName('Client Showroom');
+                  setCustomerPhone('');
+                  setCustomerEmail('');
+                }
+              }}
+              options={customers.map((c) => ({ value: c.id, label: c.label }))}
+              icon={<User className="w-3.5 h-3.5 text-[#C59B27]" />}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="relative">
+                <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Nom client *"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
+                />
+              </div>
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Téléphone (Optionnel)"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Fulfillment & Payment */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 mb-1 block">Statut / Remise</label>
+              <Select
+                value={fulfillmentMode}
+                onChange={(e) => setFulfillmentMode(e.target.value as any)}
+                options={[
+                  { value: 'IN_STORE_PICKUP', label: 'Retiré sur place (Livré)' },
+                  { value: 'PENDING_PICKUP', label: 'En attente de retrait' },
+                  { value: 'DELIVERY', label: 'Livraison à domicile' },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 mb-1 block">Mode de Règlement</label>
+              <Select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'CARD' | 'CHECK')}
+                options={[
+                  { value: 'CASH', label: 'Espèces (Comptant)' },
+                  { value: 'CARD', label: 'Carte Bancaire / TPE' },
+                  { value: 'CHECK', label: 'Chèque' },
+                ]}
+              />
+            </div>
+          </div>
+
+          {fulfillmentMode === 'DELIVERY' && (
+            <div className="relative">
+              <MapPin className="w-3.5 h-3.5 text-[#C59B27] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={deliveryAddress}
+                onChange={(e) => setDeliveryAddress(e.target.value)}
+                placeholder="Adresse complète de livraison en Tunisie..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
+              />
+            </div>
+          )}
+
+          {paymentMethod === 'CASH' ? (
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6]">
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Montant Remis (TND)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  value={amountTendered}
+                  onChange={(e) => setAmountTendered(e.target.value)}
+                  placeholder={netTotal.toFixed(3)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#E6E1D6] bg-white font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Monnaie à Rendre</label>
+                <div className="text-base font-black font-mono text-emerald-700 pt-1.5">
+                  {formatTndCurrency(changeDue)}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <input
+              type="text"
+              value={paymentReference}
+              onChange={(e) => setPaymentReference(e.target.value)}
+              placeholder={paymentMethod === 'CHECK' ? 'Numéro chèque & banque...' : 'Référence transaction TPE...'}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-white text-[#1D232E] text-xs focus:outline-none focus:border-[#C59B27]"
+            />
+          )}
+        </div>
       </Modal>
 
       {/* Pre-Validation Ticket Print Modal */}

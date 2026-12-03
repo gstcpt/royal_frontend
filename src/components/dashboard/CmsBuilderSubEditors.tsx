@@ -317,12 +317,14 @@ export function CmsViewSettingsBar({
   viewStyle,
   onChangeViewStyle,
   onAddCustomBlock,
+  publicHref,
 }: {
   viewKey: string;
   viewLabel: string;
   viewStyle?: CmsElementStyleConfig;
   onChangeViewStyle: (next: CmsElementStyleConfig) => void;
   onAddCustomBlock?: (block: CmsCustomBlock) => void;
+  publicHref?: string;
 }) {
   const [openStylePanel, setOpenStylePanel] = React.useState(false);
   const [showWidgetPicker, setShowWidgetPicker] = React.useState(false);
@@ -361,6 +363,18 @@ export function CmsViewSettingsBar({
               <Plus className="w-3.5 h-3.5" />
               <span>Ajouter un Bloc Elementor</span>
             </button>
+          )}
+
+          {publicHref && (
+            <Link
+              href={publicHref}
+              target="_blank"
+              title="Voir la page publique"
+              aria-label="Voir la page publique"
+              className="w-8 h-8 rounded-xl border border-[var(--royal-border)] bg-white hover:bg-[var(--royal-gold-light)] text-[var(--royal-primary)] flex items-center justify-center transition shrink-0"
+            >
+              <ExternalLink className="w-4 h-4" />
+            </Link>
           )}
         </div>
       </div>

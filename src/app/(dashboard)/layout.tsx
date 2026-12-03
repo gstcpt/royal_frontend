@@ -1202,7 +1202,7 @@ function DashboardLayoutInner({
 
   return (
     <DashboardVisibilityProvider value={{ visibilityMap, isRoot, isRouteVisible: isHrefVisible }}>
-      <div className="min-h-screen flex bg-[#FDFCF9] text-[#1D232E] font-sans overflow-x-hidden">
+      <div className="min-h-screen flex bg-[#FDFCF9] text-[#1D232E] font-sans overflow-x-clip">
       {/* Mobile / Tablet Drawer Backdrop */}
       {!isCollapsed && isSmallScreen && (
         <div
@@ -1540,7 +1540,7 @@ function DashboardLayoutInner({
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-5 md:p-8 overflow-y-auto overflow-x-hidden bg-[#F8F9FA]">
+        <main className="flex-1 p-3 sm:p-5 md:p-8 overflow-x-clip bg-[#F8F9FA]">
           {isCurrentPathBlocked ? (
             <div className="max-w-lg mx-auto mt-16 bg-white border border-[#E6D6A6] rounded-3xl p-8 text-center shadow-sm space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] mx-auto flex items-center justify-center">

@@ -48,6 +48,7 @@ import {
   Truck,
   Code2,
   FilePlus2,
+  Receipt,
 } from 'lucide-react';
 import { Button, Input, Textarea, Toggle, Select, Breadcrumb, Toast, Modal } from '@/components/ui';
 import { ImageDropzoneCropper } from '@/components/ui/image-dropzone-cropper';
@@ -79,6 +80,7 @@ const BUILTIN_FLOW_VIEWS = [
   { id: 'compare', label: 'Comparateur Articles', icon: Layers, publicHref: '/compare' },
   { id: 'wishlist', label: 'Favoris / Wishlist', icon: Heart, publicHref: '/wishlist' },
   { id: 'track-order', label: 'Suivi Commande', icon: Truck, publicHref: '/track-order' },
+  { id: 'ticket', label: 'Ticket Digital (QR POS)', icon: Receipt, publicHref: '/ticket/demo' },
 ];
 
 const VIEW_TABS = [...BUILTIN_MAIN_VIEWS, ...BUILTIN_FLOW_VIEWS];
@@ -867,6 +869,17 @@ function StorefrontViewsContent() {
       customBlocks: [],
       viewStyle: {},
     },
+    ticket: {
+      sectionOrder: ['header', 'ticketCard', 'loyaltyCta'],
+      badgeText: 'Ticket Certifié Royal',
+      title: 'Votre Ticket Digital',
+      subtitle: 'Consultez votre reçu showroom certifié, imprimez-le en PDF et cumulez vos points fidélité.',
+      showLoyaltyCta: true,
+      showReviewCta: true,
+      elementStyles: {},
+      customBlocks: [],
+      viewStyle: {},
+    },
   });
 
   // Accordions state: strictly ALL CLOSED by default!
@@ -926,6 +939,7 @@ function StorefrontViewsContent() {
   const [saving, setSaving] = React.useState(false);
   const [resetting, setResetting] = React.useState(false);
   const [resetModalOpen, setResetModalOpen] = React.useState(false);
+  const [saveConfirmOpen, setSaveConfirmOpen] = React.useState(false);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
 
   // Close all accordions whenever active view switches
@@ -1194,6 +1208,11 @@ function StorefrontViewsContent() {
       { id: 'header', label: 'En-tête Suivi de Commande', summary: `Titre : "${views.trackOrder?.title || 'Suivre Votre Commande'}"`, icon: <Truck className="w-4 h-4" /> },
       { id: 'searchForm', label: 'Formulaire Recherche Référence', summary: 'Saisie numéro CMD-... et téléphone', icon: <Search className="w-4 h-4" /> },
       { id: 'timelineResult', label: 'Frise Logistique 9 Étapes', summary: 'Statut détaillé, transporteur & showroom', icon: <ListOrdered className="w-4 h-4" />, visibilityKey: 'showNineStepTimeline' },
+    ],
+    ticket: [
+      { id: 'header', label: 'En-tête Ticket Digital', summary: `Titre : "${views.ticket?.title || 'Votre Ticket Digital'}"`, icon: <Receipt className="w-4 h-4" /> },
+      { id: 'ticketCard', label: 'Carte Reçu Showroom & QR Code', summary: 'Détails articles, TVA, remise et QR code certifié', icon: <FileText className="w-4 h-4" /> },
+      { id: 'loyaltyCta', label: 'Encart Fidélité & Avis Client', summary: 'Points fidélité et lien avis vérifié', icon: <Award className="w-4 h-4" />, visibilityKey: 'showLoyaltyCta' },
     ],
   };
 
@@ -2480,6 +2499,25 @@ function StorefrontViewsContent() {
       );
     }
 
+    if (viewKey === 'ticket') {
+      const tk = views.ticket || {};
+      if (elemId === 'header') {
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Input label="Badge Supérieur" value={tk.badgeText ?? 'Ticket Certifié Royal'} onChange={(e) => setViews({ ...views, ticket: { ...tk, badgeText: e.target.value } })} />
+            <Input label="Titre Page" value={tk.title ?? 'Votre Ticket Digital'} onChange={(e) => setViews({ ...views, ticket: { ...tk, title: e.target.value } })} />
+            <Input label="Sous-titre" value={tk.subtitle ?? ''} onChange={(e) => setViews({ ...views, ticket: { ...tk, subtitle: e.target.value } })} />
+          </div>
+        );
+      }
+      return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Toggle label="Afficher Encart Points Fidélité" checked={tk.showLoyaltyCta !== false} onChange={(v) => setViews({ ...views, ticket: { ...tk, showLoyaltyCta: v } })} />
+          <Toggle label="Afficher Bouton Avis Client" checked={tk.showReviewCta !== false} onChange={(v) => setViews({ ...views, ticket: { ...tk, showReviewCta: v } })} />
+        </div>
+      );
+    }
+
     return null;
   };
 
@@ -2501,35 +2539,30 @@ function StorefrontViewsContent() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/dashboard/root/storefront/layouts?section=custom-code"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E6D6A6] bg-[#FBF6E8] hover:bg-[#F3E9C9] text-xs font-bold text-[#9A7414] transition"
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              <span>CSS/JS &amp; En-tête Global</span>
-            </Link>
-            {activeView !== 'custom' && (
-              <>
-                <Link
-                  href={currentTabInfo.publicHref}
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--royal-border)] bg-white hover:bg-[var(--royal-gold-light)] text-xs font-bold text-[var(--royal-ink)] transition"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-[var(--royal-primary)]" />
-                  <span>Voir la page publique</span>
-                </Link>
-                <Button variant="outline" size="sm" onClick={() => setResetModalOpen(true)} isLoading={resetting}>
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Réinitialiser</span>
-                </Button>
-                <Button variant="gold" size="sm" onClick={handleSaveViews} isLoading={saving}>
-                  <Save className="w-4 h-4" />
-                  <span>Enregistrer la Vue</span>
-                </Button>
-              </>
-            )}
-          </div>
+          {activeView !== 'custom' && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setResetModalOpen(true)}
+                disabled={resetting}
+                title="Réinitialiser la vue"
+                aria-label="Réinitialiser la vue"
+                className="w-9 h-9 rounded-xl border border-[var(--royal-border)] bg-white hover:bg-[#FBF6E8] text-[var(--royal-ink)] flex items-center justify-center transition cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className={`w-4 h-4 ${resetting ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaveConfirmOpen(true)}
+                disabled={saving}
+                title="Enregistrer la vue"
+                aria-label="Enregistrer la vue"
+                className="w-9 h-9 rounded-xl bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] flex items-center justify-center shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="pt-2 border-t border-slate-100">
@@ -2656,6 +2689,7 @@ function StorefrontViewsContent() {
             <CmsViewSettingsBar
               viewKey={viewStateKey}
               viewLabel={currentTabInfo.label}
+              publicHref={currentTabInfo.publicHref}
               viewStyle={views[viewStateKey]?.viewStyle || {}}
               onChangeViewStyle={(nextStyle) =>
                 setViews((prev: any) => ({
@@ -2787,6 +2821,45 @@ function StorefrontViewsContent() {
           </div>
         )}
       </div>
+
+      <Modal
+        isOpen={saveConfirmOpen}
+        onClose={() => !saving && setSaveConfirmOpen(false)}
+        title="Confirmer l'enregistrement"
+        subtitle={`Vue sélectionnée : ${currentTabInfo.label}`}
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSaveConfirmOpen(false)}
+              disabled={saving}
+            >
+              Annuler
+            </Button>
+            <Button
+              type="button"
+              variant="gold"
+              size="sm"
+              isLoading={saving}
+              onClick={async () => {
+                await handleSaveViews();
+                setSaveConfirmOpen(false);
+              }}
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Confirmer &amp; Enregistrer</span>
+            </Button>
+          </div>
+        }
+      >
+        <div className="p-6 text-xs text-slate-600 leading-relaxed">
+          Voulez-vous enregistrer et publier les modifications apportées à la vue{' '}
+          <strong>{currentTabInfo.label}</strong> sur le storefront public ?
+        </div>
+      </Modal>
 
       <Modal
         isOpen={resetModalOpen}
