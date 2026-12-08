@@ -1,0 +1,103 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { fetchApi } from './api';
+
+export interface UxExperienceConfig {
+  miniCartDrawer: { enabled: boolean; freeShippingThresholdTnd: number };
+  mobileTopSearch: { enabled: boolean; placeholder: string };
+  recentlyViewedStrip: { enabled: boolean; maxItems: number; title: string };
+  whatsappQuickOrder: {
+    enabled: boolean;
+    phoneNumber: string;
+    buttonLabel: string;
+    messageTemplate: string;
+  };
+  dashboardCommandPalette: { enabled: boolean };
+  ordersQuickProgression: { enabled: boolean; showPrintShortcut: boolean };
+  cmsSplitPreview: { enabled: boolean; defaultDevice: 'desktop' | 'mobile' };
+}
+
+export const DEFAULT_UX_CONFIG: UxExperienceConfig = {
+  miniCartDrawer: { enabled: true, freeShippingThresholdTnd: 150 },
+  mobileTopSearch: { enabled: true, placeholder: 'Rechercher un article, SKU...' },
+  recentlyViewedStrip: { enabled: true, maxItems: 4, title: 'Récemment consultés' },
+  whatsappQuickOrder: {
+    enabled: true,
+    phoneNumber: '+21648091914',
+    buttonLabel: 'Commander / Question via WhatsApp',
+    messageTemplate:
+      'Bonjour Royal, je suis intéressé par : {name} (SKU: {sku}) - {variant} à {price}',
+  },
+  dashboardCommandPalette: { enabled: true },
+  ordersQuickProgression: { enabled: true, showPrintShortcut: true },
+  cmsSplitPreview: { enabled: true, defaultDevice: 'desktop' },
+};
+
+let cachedUx: UxExperienceConfig | null = null;
+
+export function useUxConfig(): UxExperienceConfig {
+  const [ux, setUx] = useState<UxExperienceConfig>(cachedUx || DEFAULT_UX_CONFIG);
+
+  useEffect(() => {
+    let active = true;
+    fetchApi('/storefront-cms/public-growth-experiences')
+      .then((res: any) => {
+        if (!active) return;
+        const incoming = res?.data?.ux ?? res?.ux;
+        if (incoming && typeof incoming === 'object') {
+          const merged: UxExperienceConfig = {
+            miniCartDrawer: { ...DEFAULT_UX_CONFIG.miniCartDrawer, ...(incoming.miniCartDrawer || {}) },
+            mobileTopSearch: { ...DEFAULT_UX_CONFIG.mobileTopSearch, ...(incoming.mobileTopSearch || {}) },
+            recentlyViewedStrip: { ...DEFAULT_UX_CONFIG.recentlyViewedStrip, ...(incoming.recentlyViewedStrip || {}) },
+            whatsappQuickOrder: { ...DEFAULT_UX_CONFIG.whatsappQuickOrder, ...(incoming.whatsappQuickOrder || {}) },
+            dashboardCommandPalette: { ...DEFAULT_UX_CONFIG.dashboardCommandPalette, ...(incoming.dashboardCommandPalette || {}) },
+            ordersQuickProgression: { ...DEFAULT_UX_CONFIG.ordersQuickProgression, ...(incoming.ordersQuickProgression || {}) },
+            cmsSplitPreview: { ...DEFAULT_UX_CONFIG.cmsSplitPreview, ...(incoming.cmsSplitPreview || {}) },
+          };
+          cachedUx = merged;
+          setUx(merged);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return ux;
+}
+
+export interface RecentlyViewedItem {
+  id: string;
+  slug: string;
+  sku: string;
+  name: string;
+  price: number;
+  image: string;
+}
+
+const RECENT_KEY = 'royal_recently_viewed';
+
+export function recordRecentlyViewed(item: RecentlyViewedItem) {
+  if (typeof window === 'undefined' || !item?.id) return;
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const list: RecentlyViewedItem[] = raw ? JSON.parse(raw) : [];
+    const next = [item, ...list.filter((x) => x.id !== item.id)].slice(0, 8);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getRecentlyViewed(maxItems = 4): RecentlyViewedItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const list: RecentlyViewedItem[] = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.slice(0, maxItems) : [];
+  } catch {
+    return [];
+  }
+}

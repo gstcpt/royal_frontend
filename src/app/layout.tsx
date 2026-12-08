@@ -4,6 +4,7 @@ import './globals.css';
 import { CmsConfigProvider } from '@/providers/CmsConfigProvider';
 import { MarketingPixelsTracker } from '@/components/storefront/MarketingPixelsTracker';
 import { PwaRegistrar } from '@/components/PwaRegistrar';
+import { NextChunkRecovery } from '@/components/NextChunkRecovery';
 import { fetchServerSeoSnapshot } from '@/lib/seo-server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -76,6 +77,7 @@ export default async function RootLayout({
       <body className="min-h-screen antialiased bg-[var(--royal-bg)] text-[var(--royal-ink)]">
         <CmsConfigProvider>
           <PwaRegistrar />
+          <NextChunkRecovery />
           <Suspense fallback={null}>
             <MarketingPixelsTracker initialConfig={seo.pixelsConfig} />
           </Suspense>

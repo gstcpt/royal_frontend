@@ -43,7 +43,7 @@ export default function SettingsPage() {
   const [fiscalStamp, setFiscalStamp] = useState(1.0);
 
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(300);
-  const [defaultShippingFee, setDefaultShippingFee] = useState(12);
+  const [defaultShippingFee, setDefaultShippingFee] = useState(8);
   const [lowStockDefaultAlert, setLowStockDefaultAlert] = useState(10);
   const [stockDeductionMode, setStockDeductionMode] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC');
   const [posDefaultOpeningBalance, setPosDefaultOpeningBalance] = useState(200);

@@ -5,6 +5,14 @@ import { HeroBanner } from '@/components/storefront/HeroBanner';
 import { BrandMarquee } from '@/components/storefront/BrandMarquee';
 import { CategoriesCarousel } from '@/components/storefront/CategoriesCarousel';
 import { IsolatedProductCarousel } from '@/components/storefront/ProductTabsSection';
+import {
+  HomeBrandDualSpotlight,
+  HomeCategoryTabsShowcase,
+  HomeCompactListShowcase,
+  HomeFlashDealsBentoSection,
+  HomeMiniGridWall,
+  HomeReelsStoriesSection,
+} from '@/components/storefront/HomeDiscoverySections';
 import { VideoShowcaseSection } from '@/components/storefront/VideoShowcaseSection';
 import { EditorialPromoBanner } from '@/components/storefront/EditorialPromoBanner';
 import { NewsletterSection } from '@/components/storefront/NewsletterSection';
@@ -62,7 +70,7 @@ export function HomePageSections({
   React.useEffect(() => {
     if (!needsDynamicPool) return;
     let cancelled = false;
-    fetchAllPaginated<StorefrontProduct>('/products/storefront', 200)
+    fetchAllPaginated<StorefrontProduct>('/products/storefront?compact=true', 200)
       .then(({ items: list }) => {
         if (!cancelled && Array.isArray(list)) setDynamicPool(list);
       })
@@ -241,6 +249,12 @@ export function HomePageSections({
         viewAllHref="/articles?collection=promo&sortBy=promo"
       />
     ) : null,
+    reelsStories: <HomeReelsStoriesSection key="reelsStories" products={combinedPool} />,
+    flashDealsSplit: <HomeFlashDealsBentoSection key="flashDealsSplit" products={resolvedPromoProducts.length > 0 ? resolvedPromoProducts : combinedPool} />,
+    categoryTabsShowcase: <HomeCategoryTabsShowcase key="categoryTabsShowcase" categories={categories} products={combinedPool} />,
+    compactListShowcase: <HomeCompactListShowcase key="compactListShowcase" products={resolvedTopRatedProducts} />,
+    brandDualSpotlight: <HomeBrandDualSpotlight key="brandDualSpotlight" brands={brands} products={combinedPool} />,
+    miniGridWall: <HomeMiniGridWall key="miniGridWall" products={resolvedNewProducts} />,
     newsletter: home.showNewsletter ? <NewsletterSection key="newsletter" /> : null,
     lifestyle: home.showLifestyleGallery ? (
       <LifestyleGallery key="lifestyle" featuredProducts={resolvedGallery} />
@@ -254,18 +268,31 @@ export function HomePageSections({
       ? [...home.sectionOrder]
       : [
           'hero',
+          'reelsStories',
           'categories',
           'valueProps',
           'newArrivals',
+          'flashDealsSplit',
           'featuredVideo',
+          'categoryTabsShowcase',
           'topRated',
+          'compactListShowcase',
           'editorialBanner',
           'promotions',
+          'brandDualSpotlight',
+          'miniGridWall',
           'newsletter',
           'lifestyle',
           'testimonials',
           'bottomPromo',
         ];
+  for (const extraKey of ['reelsStories', 'flashDealsSplit', 'categoryTabsShowcase', 'compactListShowcase', 'brandDualSpotlight', 'miniGridWall']) {
+    if (!baseOrder.includes(extraKey)) {
+      const insertIdx = baseOrder.indexOf('newsletter');
+      if (insertIdx >= 0) baseOrder.splice(insertIdx, 0, extraKey);
+      else baseOrder.push(extraKey);
+    }
+  }
   if (!baseOrder.includes('bottomPromo')) {
     baseOrder.push('bottomPromo');
   }

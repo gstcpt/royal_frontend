@@ -94,7 +94,7 @@ const DEFAULT_SYSTEM_DOC_STATE = {
     vatReduced: 7,
     fiscalStamp: 1.0,
     freeShippingThreshold: 300,
-    defaultShippingFee: 12,
+    defaultShippingFee: 8,
     lowStockDefaultAlert: 10,
   },
   vatRates: [

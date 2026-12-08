@@ -69,6 +69,8 @@ export interface CmsCustomBlock {
   targetType?: 'AUTO' | 'CATEGORIES' | 'ARTICLES';
   targetCategorySlugs?: string[];
   targetProductIds?: string[];
+  sortBy?: 'newest' | 'best_selling' | 'best_rated' | 'most_viewed' | 'highest_stock' | 'price_asc' | 'price_desc' | 'name_asc';
+  formId?: string;
   colRatio?: '50-50' | '40-60' | '60-40';
   leftTitle?: string;
   leftText?: string;

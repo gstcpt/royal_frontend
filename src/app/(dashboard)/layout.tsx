@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { HeaderInboxPopovers } from '@/components/dashboard/HeaderInboxPopovers';
 import { GovernancePushMonitor } from '@/components/dashboard/GovernancePushMonitor';
 import { TopNavbarPosMenu, TopNavbarUserMenu } from '@/components/dashboard/TopNavbarMenus';
+import { DashboardCommandPalette } from '@/components/dashboard/DashboardCommandPalette';
 import {
   DashboardVisibilityProvider,
   resolveRouteVisibility,
@@ -28,6 +29,7 @@ import {
   MessageSquare,
   MessageSquareQuote,
   ShieldCheck,
+  Rocket,
   Tag,
   Layers,
   Sliders,
@@ -182,6 +184,9 @@ function DashboardLayoutInner({
     '/dashboard/root/storage': 'PRIVATE',
     '/dashboard/root/ai': 'PRIVATE',
     '/dashboard/root/visibility': 'PRIVATE',
+    '/dashboard/root/growth-hub': 'PRIVATE',
+    '/dashboard/root/consent-popups': 'PRIVATE',
+    '/dashboard/root/forms': 'PRIVATE',
   });
   const [roleViewsMap, setRoleViewsMap] = useState<Record<string, string[]> | null>(null);
   const [activeFlyout, setActiveFlyout] = useState<{
@@ -934,6 +939,27 @@ function DashboardLayoutInner({
                 icon: <Sparkles className="h-4 w-4" />,
                 rootOnly: true,
               },
+              {
+                id: 'sys-growth-hub',
+                label: 'Croissance, ERP & SEO',
+                href: '/dashboard/root/growth-hub',
+                icon: <Rocket className="h-4 w-4" />,
+                rootOnly: true,
+              },
+              {
+                id: 'sys-forms',
+                label: 'Formulaires Dynamiques',
+                href: '/dashboard/root/forms',
+                icon: <FileText className="h-4 w-4" />,
+                rootOnly: true,
+              },
+              {
+                id: 'sys-consent-popups',
+                label: 'Pop-up Accueil & Cookies',
+                href: '/dashboard/root/consent-popups',
+                icon: <ShieldCheck className="h-4 w-4" />,
+                rootOnly: true,
+              },
             ]
           : []),
         { id: 'sys-translations', label: 'Langues (FR / AR)', href: '/dashboard/translations', icon: <Globe className="h-4 w-4" /> },
@@ -1523,6 +1549,7 @@ function DashboardLayoutInner({
             </button>
 
             <HeaderInboxPopovers isClientOnly={isClient} />
+            <DashboardCommandPalette />
             <GovernancePushMonitor isHighRanked={isRoot || isSuperAdmin} />
             {pathname === '/dashboard/pos' && (
               <TopNavbarPosMenu isHighRanked={isRoot || isSuperAdmin} />

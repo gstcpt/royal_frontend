@@ -118,6 +118,9 @@ const REGISTRY_VIEWS: ViewRouteItem[] = [
   { key: '/dashboard/root/storage', label: 'Stockage Médias & CDN', section: 'Système & CMS', visibility: 'PRIVATE' },
   { key: '/dashboard/root/ai', label: 'Intelligence Artificielle (IA)', section: 'Système & CMS', visibility: 'PRIVATE' },
   { key: '/dashboard/root/visibility', label: 'Visibilité des vues', section: 'Système & CMS', visibility: 'PRIVATE' },
+  { key: '/dashboard/root/growth-hub', label: 'Centre Croissance, ERP & SEO', section: 'Système & CMS', visibility: 'PRIVATE' },
+  { key: '/dashboard/root/consent-popups', label: 'Pop-up Accueil & Cookies', section: 'Système & CMS', visibility: 'PRIVATE' },
+  { key: '/dashboard/root/forms', label: 'Gestion des Formulaires', section: 'Système & CMS', visibility: 'PRIVATE' },
 ];
 
 const ROOT_LOCKED_VIEW = '/dashboard/root/visibility';

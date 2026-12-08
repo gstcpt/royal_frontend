@@ -267,6 +267,13 @@ export interface CmsViewsConfig {
     targetProductIds?: string[];
   };
   productDetail: CmsViewExtensibility & {
+    activeDesignVersionId?: string;
+    layoutPreset?: 'classic' | 'sidebar-structured' | 'editorial-luxe';
+    designVersions?: Array<{
+      id: string;
+      name: string;
+      config: Record<string, any>;
+    }>;
     sectionOrder?: string[];
     showBreadcrumb?: boolean;
     showDescription?: boolean;
@@ -298,7 +305,7 @@ export interface CmsViewsConfig {
     enableImageZoom: boolean;
     enableImageAutoplay: boolean;
     galleryPosition?: 'left' | 'right';
-    imageDisplayMode?: 'thumbnails-bottom' | 'thumbnails-left' | 'grid-2x2' | 'single';
+    imageDisplayMode?: 'thumbnails-bottom' | 'thumbnails-left' | 'grid-2x2' | 'single' | 'floating-dots';
     imageAnimation?: 'zoom-hover' | 'fade' | 'slide' | 'none';
     imageObjectFit?: 'cover' | 'contain';
     mediaColumnSpan: number;
@@ -453,7 +460,7 @@ const DEFAULT_CONFIG: CmsConfig = {
   logoUrl: '/images/royal-logo.jpg',
   faviconUrl: '/icon.png',
   freeShippingThreshold: 150,
-  standardShippingFee: 7,
+  standardShippingFee: 8,
   vatStandard: 19,
   maintenance: {
     enabled: false,
@@ -615,7 +622,7 @@ const DEFAULT_CONFIG: CmsConfig = {
       deliveryTabLabel: 'Livraison & Garantie',
       showRelatedProducts: true,
       relatedTitle: 'Vous aimerez aussi',
-      relatedSubtitle: 'Complétez votre équipement Royal avec notre sélection sur-mesure.',
+      relatedSubtitle: "Découvrez d'autres articles de la même catégorie.",
       relatedDisplayMode: 'grid',
       relatedColumns: '4',
       relatedLimit: 4,
@@ -630,11 +637,13 @@ const DEFAULT_CONFIG: CmsConfig = {
       showTrustBadges: true,
       enableImageZoom: true,
       enableImageAutoplay: true,
+      layoutPreset: 'classic',
       galleryPosition: 'left',
-      imageDisplayMode: 'thumbnails-bottom',
+      imageDisplayMode: 'floating-dots',
       imageAnimation: 'zoom-hover',
       imageObjectFit: 'cover',
       mediaColumnSpan: 7,
+      galleryHeightPx: 460,
       defaultTab: 'desc',
     },
     contact: {

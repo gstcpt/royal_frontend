@@ -241,8 +241,11 @@ function StorefrontLayoutsContent() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-3 bg-white p-3 rounded-3xl border border-[#E6E1D6] shadow-xs lg:sticky lg:top-24 space-y-1.5">
+      <div className="space-y-6">
+        <nav
+          aria-label="Sections Design"
+          className="bg-white p-3 rounded-3xl border border-[#E6E1D6] shadow-xs flex flex-wrap gap-2"
+        >
           <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Sections Design
           </div>
@@ -259,7 +262,7 @@ function StorefrontLayoutsContent() {
                 key={tab.id}
                 type="button"
                 onClick={() => router.replace(tab.href, { scroll: false })}
-                className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-bold text-left transition cursor-pointer ${
+                className={`w-full sm:w-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-bold text-left transition cursor-pointer ${
                   active
                     ? 'bg-[var(--royal-primary)] text-white shadow-xs'
                     : 'text-[#1D232E] hover:bg-[#FBF6E8]'
@@ -270,9 +273,9 @@ function StorefrontLayoutsContent() {
               </button>
             );
           })}
-        </aside>
+        </nav>
 
-        <form onSubmit={handleSave} className="lg:col-span-9 space-y-6">
+        <form onSubmit={handleSave} className="space-y-6">
         {sectionParam === 'design' && (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
             <div className="xl:col-span-8 bg-white p-6 sm:p-8 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-6">

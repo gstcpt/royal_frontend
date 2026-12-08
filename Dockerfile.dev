@@ -24,7 +24,11 @@ RUN pnpm --filter "@royal/shared-types" run build
 RUN pnpm --filter "@royal/shared-validators" run build
 RUN pnpm --filter "@royal/shared-utils" run build
 
+ENV NEXT_DIST_DIR=.next-docker
+
 WORKDIR /app/apps/frontend
+RUN pnpm run build
+
 EXPOSE 3100
 ENV PORT=3100
 ENV HOSTNAME="0.0.0.0"

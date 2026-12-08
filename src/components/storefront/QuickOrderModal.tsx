@@ -62,12 +62,31 @@ interface PublicGatewaysState {
   clictopay?: { enabled: boolean; isPubliclyVisible: boolean; label: string; description: string };
 }
 
+interface DeliveryQuote {
+  companyId: string;
+  code: string;
+  name: string;
+  method: 'DISTANCE' | 'WEIGHT' | 'FIXED';
+  distanceKm: number;
+  totalWeightKg: number;
+  matchedBracketLabel: string;
+  estimatedDays?: string;
+  originState: string;
+  available: boolean;
+  feeTnd: number | null;
+}
+
 export interface QuickOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
   product: StorefrontProduct;
   initialVariantId?: string;
   initialQuantity?: number;
+  initialGuestInfo?: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+  };
 }
 
 export function QuickOrderModal({
@@ -76,6 +95,7 @@ export function QuickOrderModal({
   product,
   initialVariantId,
   initialQuantity = 1,
+  initialGuestInfo,
 }: QuickOrderModalProps) {
   const router = useRouter();
   const { user } = useAuthStore();
@@ -87,9 +107,10 @@ export function QuickOrderModal({
   );
   const [quantity, setQuantity] = useState<number>(Math.max(1, initialQuantity || 1));
 
-  const [shippingThreshold, setShippingThreshold] = useState<number>(150.0);
-  const [standardShippingFee, setStandardShippingFee] = useState<number>(7.0);
   const [vatRate, setVatRate] = useState<number>(19);
+  const [deliveryQuotes, setDeliveryQuotes] = useState<DeliveryQuote[]>([]);
+  const [selectedDeliveryCompanyId, setSelectedDeliveryCompanyId] = useState('');
+  const [loadingDeliveryQuote, setLoadingDeliveryQuote] = useState(false);
   const [publicGateways, setPublicGateways] = useState<PublicGatewaysState>({
     codEnabled: true,
     bankTransferEnabled: false,
@@ -122,6 +143,16 @@ export function QuickOrderModal({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  useEffect(() => {
+    if (!isOpen || !initialGuestInfo) return;
+    setFormData((previous) => ({
+      ...previous,
+      firstName: initialGuestInfo.firstName || previous.firstName,
+      lastName: initialGuestInfo.lastName || previous.lastName,
+      phone: initialGuestInfo.phone || previous.phone,
+    }));
+  }, [isOpen, initialGuestInfo?.firstName, initialGuestInfo?.lastName, initialGuestInfo?.phone]);
+
   // Sync variant & initial quantity when opened on a product
   useEffect(() => {
     if (!isOpen) return;
@@ -147,18 +178,12 @@ export function QuickOrderModal({
         .catch(() => null);
     }
 
-    // Fetch storefront shipping threshold & active gateways
+    // Fetch storefront tax settings & active gateways
     Promise.all([
       fetch('/api/v1/storefront-cms/config').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch('/api/v1/storefront-cms/public-payment-gateways').then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([cfgJson, gwJson]) => {
       const cfg = cfgJson?.data || cfgJson;
-      if (cfg?.freeShippingThreshold !== undefined) {
-        setShippingThreshold(Number(cfg.freeShippingThreshold));
-      }
-      if (cfg?.standardShippingFee !== undefined) {
-        setStandardShippingFee(Number(cfg.standardShippingFee));
-      }
       if (cfg?.vatStandard !== undefined) {
         setVatRate(Number(cfg.vatStandard));
       }
@@ -236,6 +261,13 @@ export function QuickOrderModal({
     : Number(product.sellingPrice || 0);
 
   const unitPrice = useMemo(() => {
+    const adjRaw = Number(
+      activeVariant?.priceAdjustment ?? activeVariant?.attributesJson?.priceAdjustment ?? 0,
+    );
+    const adj = Number.isFinite(adjRaw) ? adjRaw : 0;
+    if (adj !== 0) {
+      return Math.max(0, baseUnitPrice + adj);
+    }
     if (activeVariant?.sellingPrice && Number(activeVariant.sellingPrice) > 0) {
       return Number(activeVariant.sellingPrice);
     }
@@ -246,12 +278,74 @@ export function QuickOrderModal({
   const discount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const subtotalAfterDiscount = Math.max(0, subtotal - discount);
   const isFreeShippingCoupon = Boolean(appliedCoupon?.freeShipping || appliedCoupon?.type === 'FREE_SHIPPING');
+  const selectedDeliveryQuote = deliveryQuotes.find(
+    (quote) => quote.companyId === selectedDeliveryCompanyId,
+  );
   const shippingCost =
-    isFreeShippingCoupon || subtotalAfterDiscount >= shippingThreshold || subtotal === 0
-      ? 0
-      : standardShippingFee;
-  const taxAmount = Number((subtotalAfterDiscount * (vatRate / 100)).toFixed(3));
+    selectedDeliveryQuote?.available && selectedDeliveryQuote.feeTnd !== null
+      ? Number(selectedDeliveryQuote.feeTnd)
+      : 0;
+  const taxAmount = Number(
+    (subtotalAfterDiscount * (vatRate / (100 + vatRate))).toFixed(3),
+  );
   const finalTotal = Number((subtotalAfterDiscount + shippingCost).toFixed(3));
+
+  useEffect(() => {
+    if (!isOpen || !activeVariant?.id) return;
+
+    let cancelled = false;
+    setLoadingDeliveryQuote(true);
+    fetch('/api/v1/deliveries/calculate-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        destinationCountry: 'TN',
+        destinationState: formData.state,
+        items: [{ variantId: activeVariant.id, quantity }],
+        subtotalTnd: subtotalAfterDiscount,
+        freeShippingCoupon: isFreeShippingCoupon,
+      }),
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Delivery quote request failed: ${response.status}`);
+        return response.json();
+      })
+      .then((json) => {
+        if (cancelled) return;
+        const data = json?.data || json;
+        const quotes = Array.isArray(data?.quotes) ? data.quotes : [];
+        setDeliveryQuotes(quotes);
+        setSelectedDeliveryCompanyId((previous) => {
+          const available = quotes.filter(
+            (quote: DeliveryQuote) => quote.available && quote.feeTnd !== null,
+          );
+          if (previous && available.some((quote: DeliveryQuote) => quote.companyId === previous)) {
+            return previous;
+          }
+          return available[0]?.companyId || '';
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error('Failed to calculate quick-order delivery quotes', error);
+        setDeliveryQuotes([]);
+        setSelectedDeliveryCompanyId('');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDeliveryQuote(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    activeVariant?.id,
+    quantity,
+    formData.state,
+    subtotalAfterDiscount,
+    isFreeShippingCoupon,
+  ]);
 
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) return;
@@ -306,6 +400,10 @@ export function QuickOrderModal({
       setSubmitError('Veuillez renseigner la ville/délégation et l’adresse de livraison.');
       return;
     }
+    if (loadingDeliveryQuote || !selectedDeliveryQuote?.available) {
+      setSubmitError(t('checkout.err_carrier_unavailable'));
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError('');
@@ -335,7 +433,8 @@ export function QuickOrderModal({
             : selectedGatewayCode === 'BANK_TRANSFER'
             ? 'BANK_TRANSFER'
             : 'CASH_ON_DELIVERY',
-        deliveryMethod: 'STANDARD_HOME',
+        deliveryCompanyId: selectedDeliveryCompanyId,
+        deliveryMethod: selectedDeliveryQuote.code,
         couponCode: appliedCoupon?.code || undefined,
         notes:
           [
@@ -349,6 +448,7 @@ export function QuickOrderModal({
           ]
             .filter(Boolean)
             .join(' ') || undefined,
+        marketingConsent: window.__royalConsent?.categories?.marketing === true,
       };
 
       const res = await fetch('/api/v1/orders', {
@@ -380,12 +480,24 @@ export function QuickOrderModal({
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 orderReference: data.data.reference,
+                orderToken: proofToken,
                 amountTnd: finalTotal,
               }),
             });
             const initJson = await initRes.json();
             const paymentUrl = initJson?.data?.paymentUrl || initJson?.paymentUrl;
             if (initRes.ok && paymentUrl) {
+              const paymentId = initJson?.data?.paymentId || initJson?.paymentId;
+              if (paymentId) {
+                try {
+                  sessionStorage.setItem(
+                    `royal_flouci_payment_${data.data.reference}`,
+                    String(paymentId),
+                  );
+                } catch {
+                  // The provider may also return the configured payment ID query parameter.
+                }
+              }
               onClose();
               window.location.href = paymentUrl;
               return;
@@ -435,7 +547,12 @@ export function QuickOrderModal({
             <button
               type="submit"
               form="royal-quick-order-form"
-              disabled={submitting || !activeVariant?.id}
+              disabled={
+                submitting ||
+                loadingDeliveryQuote ||
+                !activeVariant?.id ||
+                !selectedDeliveryQuote?.available
+              }
               className="px-5 py-2.5 rounded-full bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-bold uppercase tracking-wider shadow-md flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (
@@ -469,7 +586,7 @@ export function QuickOrderModal({
               <div className="flex items-center gap-3.5">
                 <div className="w-16 h-16 rounded-2xl bg-white border border-[#EFECE6] overflow-hidden shrink-0">
                   <img
-                    src={getSafeImageUrl(product.primaryImage)}
+                    src={getSafeImageUrl(activeVariant?.imageUrl || product.primaryImage)}
                     alt={product.name}
                     className="w-full h-full object-contain"
                   />
@@ -523,11 +640,13 @@ export function QuickOrderModal({
                             )}
                             <span className="truncate">{v.name}</span>
                           </span>
-                          {v.sellingPrice ? (
-                            <span className="font-mono text-[11px] shrink-0">
-                              {formatTndCurrency(v.sellingPrice)}
-                            </span>
-                          ) : null}
+                          <span className="font-mono text-[10px] opacity-80 shrink-0">
+                            {typeof v.stockQuantity === 'number'
+                              ? `${v.stockQuantity} disp.`
+                              : v.priceAdjustment && Number(v.priceAdjustment) !== 0
+                              ? `${Number(v.priceAdjustment) > 0 ? '+' : ''}${Number(v.priceAdjustment).toFixed(3)} DT`
+                              : ''}
+                          </span>
                         </button>
                       );
                     })}
@@ -847,22 +966,69 @@ export function QuickOrderModal({
                 {couponError && <p className="text-[11px] text-rose-600">{couponError}</p>}
               </div>
 
-              {/* Shipping Info */}
-              <div className="p-3 rounded-xl bg-white border border-[#EFECE6] flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Truck className="w-4 h-4 text-[var(--royal-primary)] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-bold text-[#0C1A14]">{t('checkout.home_delivery')}</div>
-                    <div className="text-[10px] text-neutral-500">{t('checkout.standard_delivery_sub')}</div>
-                  </div>
-                </div>
-                <span
-                  className={`font-bold font-mono shrink-0 uppercase ${
-                    shippingCost === 0 ? 'text-emerald-700' : 'text-[#0C1A14]'
-                  }`}
-                >
-                  {shippingCost === 0 ? t('cart.free') : `${shippingCost.toFixed(3)} ${t('common.currency')}`}
-                </span>
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold text-[#0C1A14] flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-[var(--royal-primary)]" />
+                  {t('checkout.carrier_delivery')}
+                </h4>
+                {deliveryQuotes.map((quote) => {
+                  const selected = quote.companyId === selectedDeliveryCompanyId;
+                  return (
+                    <label
+                      key={quote.companyId}
+                      className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+                        !quote.available
+                          ? 'border-rose-200 bg-rose-50/40 opacity-70'
+                          : selected
+                            ? 'border-[#D4AF37] bg-[#FBF9F5] ring-1 ring-[#D4AF37]/20 cursor-pointer'
+                            : 'border-[#EFECE6] bg-white hover:border-[#D4AF37]/60 cursor-pointer'
+                      }`}
+                    >
+                      <span className="flex items-start gap-2 min-w-0">
+                        <input
+                          type="radio"
+                          name="quickOrderDeliveryCompany"
+                          checked={selected}
+                          disabled={!quote.available}
+                          onChange={() =>
+                            quote.available && setSelectedDeliveryCompanyId(quote.companyId)
+                          }
+                          className="accent-[var(--royal-primary)] mt-0.5"
+                        />
+                        <span className="min-w-0">
+                          <span className="block font-bold text-[#0C1A14]">{quote.name}</span>
+                          <span className="block text-[10px] text-neutral-500">
+                            {quote.method === 'DISTANCE'
+                              ? `${t('checkout.distance_prefix')} ${quote.distanceKm} km`
+                              : quote.method === 'WEIGHT'
+                                ? `${t('checkout.weight_prefix')} ${quote.totalWeightKg} kg`
+                                : t('checkout.fixed_rate')}
+                            {quote.estimatedDays ? ` · ${quote.estimatedDays}` : ''}
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        className={`font-bold font-mono shrink-0 ${
+                          quote.feeTnd === 0 ? 'text-emerald-700' : 'text-[#0C1A14]'
+                        }`}
+                      >
+                        {!quote.available || quote.feeTnd === null
+                          ? t('checkout.out_of_range')
+                          : quote.feeTnd === 0
+                            ? t('cart.free')
+                            : `${Number(quote.feeTnd).toFixed(3)} ${t('common.currency')}`}
+                      </span>
+                    </label>
+                  );
+                })}
+                {loadingDeliveryQuote && deliveryQuotes.length === 0 && (
+                  <p className="text-[10px] text-neutral-500">{t('checkout.calculating_delivery')}</p>
+                )}
+                {!loadingDeliveryQuote && deliveryQuotes.length === 0 && (
+                  <p className="text-[10px] text-amber-800">
+                    {t('checkout.no_active_delivery_company')}
+                  </p>
+                )}
               </div>
 
               {/* Financial Breakdown */}
@@ -870,7 +1036,7 @@ export function QuickOrderModal({
                 <div className="flex justify-between">
                   <span>{t('cart.subtotal')}</span>
                   <span className="font-mono font-semibold">
-                    {(subtotalAfterDiscount / 1.19).toFixed(3)} {t('common.currency')}
+                    {(subtotalAfterDiscount / (1 + vatRate / 100)).toFixed(3)} {t('common.currency')}
                   </span>
                 </div>
                 {appliedCoupon && (
@@ -892,7 +1058,11 @@ export function QuickOrderModal({
                 <div className="flex justify-between">
                   <span>{t('cart.shipping')}</span>
                   <span className="font-mono font-semibold">
-                    {shippingCost === 0
+                    {!selectedDeliveryQuote && loadingDeliveryQuote
+                      ? t('checkout.calculating_delivery')
+                      : !selectedDeliveryQuote
+                        ? '—'
+                        : shippingCost === 0
                       ? t('cart.free')
                       : `${shippingCost.toFixed(3)} ${t('common.currency')}`}
                   </span>

@@ -79,6 +79,9 @@ interface CatalogProduct {
     id: string;
     name: string;
     sku: string;
+    imageUrl?: string | null;
+    attributesJson?: Record<string, any> | null;
+    priceAdjustment?: number;
     sellingPrice?: number | null;
     stockQty: number;
   }>;
@@ -143,6 +146,7 @@ export default function PosTerminalPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
+  const [variantPickerProduct, setVariantPickerProduct] = useState<CatalogProduct | null>(null);
   const [isPrePrintOpen, setIsPrePrintOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<any>(null);
@@ -268,11 +272,20 @@ export default function PosTerminalPage() {
               (s: number, st: any) => s + Math.max(0, (st.physicalQty || 0) - (st.reservedQty || 0)),
               0
             );
+            const baseSell = Number(p.discountPrice && Number(p.discountPrice) > 0 ? p.discountPrice : p.sellingPrice || 0);
+            const adj = Number(v.priceAdjustment ?? v.attributesJson?.priceAdjustment ?? 0);
+            const resolvedPrice =
+              v.sellingPrice !== null && v.sellingPrice !== undefined && Number(v.sellingPrice) > 0
+                ? Number(v.sellingPrice)
+                : Math.max(0, baseSell + (Number.isFinite(adj) ? adj : 0));
             return {
               id: v.id,
               name: v.name || 'Standard',
               sku: v.sku || p.sku,
-              sellingPrice: Number(v.sellingPrice || p.discountPrice || p.sellingPrice || 0),
+              imageUrl: v.imageUrl || p.primaryImage || p.images?.[0]?.url || null,
+              attributesJson: v.attributesJson || null,
+              priceAdjustment: Number.isFinite(adj) ? adj : 0,
+              sellingPrice: resolvedPrice,
               stockQty: computedQty,
             };
           });
@@ -577,8 +590,7 @@ export default function PosTerminalPage() {
     [filteredProducts, safeCurrentPage, rowsPerPage]
   );
 
-  const addToCart = (p: CatalogProduct) => {
-    const chosenVariant = p.variants.find((v) => v.stockQty > 0) || p.variants[0];
+  const addVariantToCart = (p: CatalogProduct, chosenVariant: CatalogProduct['variants'][number]) => {
     if (!chosenVariant) return;
     const price = Number(chosenVariant.sellingPrice || p.discountPrice || p.sellingPrice || 0);
     setCart((prev) => {
@@ -596,10 +608,19 @@ export default function PosTerminalPage() {
           unitPrice: price,
           quantity: 1,
           discount: 0,
-          image: p.primaryImage,
+          image: chosenVariant.imageUrl || p.primaryImage,
         },
       ];
     });
+  };
+
+  const addToCart = (p: CatalogProduct) => {
+    if (p.variants.length > 1) {
+      setVariantPickerProduct(p);
+      return;
+    }
+    const chosenVariant = p.variants.find((v) => v.stockQty > 0) || p.variants[0];
+    if (chosenVariant) addVariantToCart(p, chosenVariant);
   };
 
   const updateQty = (variantId: string, delta: number) => {
@@ -761,23 +782,12 @@ export default function PosTerminalPage() {
     }
 
     setSubmitting(true);
-    let remainingCoupon = couponDiscount;
-    const checkoutItems = cart.map((c, idx) => {
-      let extraDiscount = 0;
-      if (remainingCoupon > 0) {
-        const lineMax = Math.max(0, c.unitPrice * c.quantity - c.discount);
-        extraDiscount = idx === cart.length - 1 ? Math.min(lineMax, remainingCoupon) : Math.min(lineMax, Number(((couponDiscount * (lineMax / Math.max(1, subtotalAfterLineDiscounts)))).toFixed(3)));
-        remainingCoupon = Number((remainingCoupon - extraDiscount).toFixed(3));
-      }
-      return {
+    const checkoutItems = cart.map((c) => ({
         variantId: c.variantId,
         quantity: c.quantity,
         unitPrice: c.unitPrice,
-        discount: Number((c.discount + extraDiscount).toFixed(3)),
-      };
-    });
-    const promoNote = appliedCoupon ? `[Promo ${appliedCoupon.code}: -${formatTndCurrency(couponDiscount)}]` : '';
-    const combinedNotes = [notes.trim(), promoNote].filter(Boolean).join(' • ');
+        discount: 0,
+      }));
 
     const requestBody = {
       registerId: selectedRegisterId,
@@ -788,6 +798,7 @@ export default function PosTerminalPage() {
       deliveryAddress: fulfillmentMode === 'DELIVERY' ? deliveryAddress.trim() : undefined,
       fulfillmentMode,
       items: checkoutItems,
+      couponCode: appliedCoupon?.code || undefined,
       payments: [
         {
           method: paymentMethod,
@@ -796,7 +807,7 @@ export default function PosTerminalPage() {
         },
       ],
       amountTendered: paymentMethod === 'CASH' && tenderedVal >= netTotal ? tenderedVal : netTotal,
-      notes: combinedNotes || undefined,
+      notes: notes.trim() || undefined,
     };
 
     const enqueueOffline = () => {
@@ -1045,6 +1056,21 @@ export default function PosTerminalPage() {
                         <div className="text-xs font-bold text-[#1D232E] line-clamp-2 leading-snug">
                           {p.name}
                         </div>
+                        {p.variants.length > 1 && (
+                          <div className="flex items-center gap-1 pt-0.5 flex-wrap">
+                            {p.variants.slice(0, 5).map((v) => (
+                              <span
+                                key={v.id}
+                                title={`${v.name} (${v.stockQty})`}
+                                className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                                style={{ backgroundColor: v.attributesJson?.colorHex || '#E5E7EB' }}
+                              />
+                            ))}
+                            {p.variants.length > 5 && (
+                              <span className="text-[9px] font-bold text-slate-400">+{p.variants.length - 5}</span>
+                            )}
+                          </div>
+                        )}
                         <div className="flex items-center justify-between pt-1">
                           <span className="text-xs font-black font-mono text-[#1D232E]">
                             {formatTndCurrency(price)}
@@ -1356,6 +1382,76 @@ export default function PosTerminalPage() {
             </div>
           )}
         </form>
+      </Modal>
+
+      {/* Variant Picker Modal for Multi-Variant POS Products */}
+      <Modal
+        isOpen={!!variantPickerProduct}
+        onClose={() => setVariantPickerProduct(null)}
+        title="Choisir une Variante Showroom"
+        subtitle={variantPickerProduct?.name}
+        size="md"
+      >
+        <div className="p-5 space-y-2.5">
+          {(variantPickerProduct?.variants || []).map((v) => {
+            const hex = v.attributesJson?.colorHex;
+            const outOfStock = v.stockQty <= 0;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                disabled={outOfStock}
+                onClick={() => {
+                  if (variantPickerProduct) {
+                    addVariantToCart(variantPickerProduct, v);
+                    setVariantPickerProduct(null);
+                  }
+                }}
+                className={`w-full p-3 rounded-2xl border flex items-center justify-between gap-3 text-left transition ${
+                  outOfStock
+                    ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed'
+                    : 'bg-[#FBF9F4] border-[#E6E1D6] hover:border-[#C59B27] hover:bg-[#FBF6E8] cursor-pointer'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E1D6] shrink-0 overflow-hidden flex items-center justify-center p-1">
+                    <img
+                      src={getSafeImageUrl(v.imageUrl || variantPickerProduct?.primaryImage)}
+                      alt={v.name}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      {hex && (
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: hex }}
+                        />
+                      )}
+                      <span className="text-xs font-extrabold text-[#1D232E] truncate">{v.name}</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-500 mt-0.5">SKU : {v.sku}</div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0 space-y-1">
+                  <div className="text-xs font-black font-mono text-[#9A7414]">
+                    {formatTndCurrency(Number(v.sellingPrice || 0))}
+                  </div>
+                  <div
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-block ${
+                      outOfStock
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}
+                  >
+                    {outOfStock ? 'Rupture' : `${v.stockQty} en stock`}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </Modal>
 
       {/* Validation Commande & Informations Client Modal */}

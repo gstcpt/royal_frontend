@@ -17,13 +17,16 @@ import { useI18nStore } from '@/stores/i18n.store';
 import { StorefrontPageHeader } from '@/components/storefront/StorefrontPageHeader';
 import { CmsOrderedSections, CmsViewCodeInjector } from '@/components/storefront/CmsElementRuntime';
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
+import { getFormFields, useFormsConfig } from '@/lib/forms-config';
 
 export default function ContactPage() {
   const { config } = useCmsConfig();
   const { locale, t } = useI18nStore();
+  const formsConfig = useFormsConfig();
+  const contactFields = getFormFields(formsConfig, 'contact').filter((f) => f.visible);
   const cCfg = config.views.contact;
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<Record<string, string>>({
     fullName: '',
     phone: '',
     email: '',
@@ -41,15 +44,26 @@ export default function ContactPage() {
     setSuccess(false);
 
     try {
+      const customExtras = contactFields
+        .filter((f) => f.isCustom && (formData[f.key] || '').trim())
+        .map((f) => `${f.label}: ${(formData[f.key] || '').trim()}`)
+        .join('\n');
+      const finalMessage = [
+        (formData.message || '').trim(),
+        customExtras ? `\n--- Champs supplémentaires ---\n${customExtras}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       const res = await fetch('/api/v1/storefront-cms/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: formData.fullName.trim(),
-          phone: formData.phone.trim() || undefined,
-          email: formData.email.trim() || undefined,
-          subject: formData.subject.trim(),
-          message: formData.message.trim(),
+          fullName: (formData.fullName || '').trim() || 'Visiteur Royal',
+          phone: (formData.phone || '').trim() || undefined,
+          email: (formData.email || '').trim() || undefined,
+          subject: (formData.subject || '').trim() || 'Demande de contact',
+          message: finalMessage || 'Demande envoyée depuis le formulaire de contact.',
         }),
       });
       if (!res.ok) {
@@ -197,71 +211,37 @@ export default function ContactPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1.5">{t('contact.full_name')}</label>
-            <input
-              type="text"
-              required
-              value={formData.fullName}
-              onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-              placeholder="Ex: Sami Ben Salem"
-              className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-              {t('contact.phone')} {cCfg.phoneRequired ? '*' : ''}
-            </label>
-            <input
-              type="tel"
-              required={cCfg.phoneRequired}
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="Ex: 48 091 914"
-              className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-              Email {cCfg.emailRequired ? '*' : '(Optionnel)'}
-            </label>
-            <input
-              type="email"
-              required={cCfg.emailRequired}
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="votre@email.com"
-              className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-              Sujet {cCfg.subjectRequired ? '*' : '(Optionnel)'}
-            </label>
-            <input
-              type="text"
-              required={cCfg.subjectRequired}
-              value={formData.subject}
-              onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-              placeholder="Ex: Renseignement sur un article"
-              className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold text-neutral-700 mb-1.5">{t('contact.message')}</label>
-          <textarea
-            rows={5}
-            required
-            value={formData.message}
-            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-            placeholder="..."
-            className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
-          />
+          {contactFields.map((field) => {
+            const labelText = locale === 'ar' && field.labelAr ? field.labelAr : field.label;
+            const colCls = field.width === 'half' ? '' : 'sm:col-span-2';
+            const val = formData[field.key] || '';
+            return (
+              <div key={field.key} className={colCls}>
+                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                  {labelText} {field.required ? '*' : ''}
+                </label>
+                {field.type === 'textarea' ? (
+                  <textarea
+                    rows={5}
+                    required={field.required}
+                    value={val}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    placeholder={field.placeholder || '...'}
+                    className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
+                  />
+                ) : (
+                  <input
+                    type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : field.type === 'tel' ? 'tel' : 'text'}
+                    required={field.required}
+                    value={val}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    placeholder={field.placeholder || ''}
+                    className="w-full px-4 py-3 rounded-xl border border-[var(--royal-border)] bg-white text-sm focus:outline-none focus:border-[var(--royal-primary)]"
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <button

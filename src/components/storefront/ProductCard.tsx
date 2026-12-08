@@ -40,7 +40,10 @@ export interface StorefrontVariant {
   id: string;
   sku: string;
   name: string;
-  sellingPrice?: number;
+  imageUrl?: string | null;
+  stockQuantity?: number;
+  priceAdjustment?: number;
+  sellingPrice?: number | null;
   attributesJson?: Record<string, any> | null;
 }
 
@@ -123,6 +126,10 @@ export function ProductCard({
   );
   const [quantity, setQuantity] = useState<number>(1);
   const [activeImage, setActiveImage] = useState<string>(getSafeImageUrl(product.primaryImage));
+
+  useEffect(() => {
+    setActiveImage(getSafeImageUrl(product.primaryImage));
+  }, [product.primaryImage]);
   const [addedBanner, setAddedBanner] = useState(false);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
 
@@ -278,17 +285,29 @@ export function ProductCard({
     setIsQuickViewOpen(false);
     setAddedBanner(true);
     setTimeout(() => setAddedBanner(false), 3800);
+    const vAdjRaw = Number(
+      selectedVariant?.priceAdjustment ?? selectedVariant?.attributesJson?.priceAdjustment ?? 0,
+    );
+    const vAdj = Number.isFinite(vAdjRaw) ? vAdjRaw : 0;
+    const resolvedUnitPrice =
+      vAdj !== 0
+        ? Math.max(0, currentPrice + vAdj)
+        : selectedVariant?.sellingPrice && Number(selectedVariant.sellingPrice) > 0
+        ? Number(selectedVariant.sellingPrice)
+        : currentPrice;
+
     addToCart({
       productId: product.id,
       ...(selectedVariant?.id ? { variantId: selectedVariant.id } : {}),
       quantity,
       name: product.name,
-      price: selectedVariant?.sellingPrice || currentPrice,
+      price: resolvedUnitPrice,
       sku: selectedVariant?.sku || product.sku,
+      image: getSafeImageUrl(selectedVariant?.imageUrl || product.primaryImage),
       productName: product.name,
     });
     trackMarketingEvent('AddToCart', {
-      value: (selectedVariant?.sellingPrice || currentPrice) * quantity,
+      value: resolvedUnitPrice * quantity,
       content_name: product.name,
       content_ids: [product.id],
     });
@@ -1031,7 +1050,7 @@ export function ProductCard({
               className="w-full h-full block cursor-pointer"
             >
               <img
-                src={getSafeImageUrl(product.primaryImage)}
+                src={activeImage}
                 alt={displayProductName}
                 className="w-full h-full object-cover object-center scale-[1.08] group-hover:scale-115 transition-transform duration-500"
               />
@@ -1071,6 +1090,51 @@ export function ProductCard({
                   {displayProductName}
                 </h3>
               </Link>
+
+              {/* Interactive Variant Color Swatch Dots */}
+              {product.variants && product.variants.length > 1 && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  {product.variants.slice(0, 6).map((v) => {
+                    const hex = v.attributesJson?.colorHex;
+                    const label = v.attributesJson?.color || v.attributesJson?.couleur || v.name;
+                    const isSel = selectedVariant?.id === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setSelectedVariantId(v.id);
+                          if (v.imageUrl) setActiveImage(getSafeImageUrl(v.imageUrl));
+                        }}
+                        title={`${label}${typeof v.stockQuantity === 'number' ? ` (${v.stockQuantity})` : ''}`}
+                        className={`transition cursor-pointer ${
+                          hex
+                            ? `w-4 h-4 rounded-full border ${
+                                isSel
+                                  ? 'ring-2 ring-[var(--royal-primary)] ring-offset-1 border-black/30 scale-110'
+                                  : 'border-black/20 hover:scale-110'
+                              }`
+                            : `px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${
+                                isSel
+                                  ? 'bg-[var(--royal-primary)] text-[var(--royal-primary-text)] border-[var(--royal-primary)]'
+                                  : 'bg-white text-slate-600 border-[#E6E1D6] hover:border-[var(--royal-primary)]'
+                              }`
+                        }`}
+                        style={hex ? { backgroundColor: hex } : undefined}
+                      >
+                        {!hex ? label.slice(0, 8) : null}
+                      </button>
+                    );
+                  })}
+                  {product.variants.length > 6 && (
+                    <span className="text-[10px] font-bold text-slate-400">
+                      +{product.variants.length - 6}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Promo / Current Price & Old Price side by side right below the article title */}
               <div className="flex items-baseline gap-2 flex-nowrap overflow-hidden">

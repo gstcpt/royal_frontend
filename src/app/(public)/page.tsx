@@ -12,10 +12,10 @@ async function getStorefrontData() {
   try {
     const [catRes, newRes, popRes, promoRes, bestRes, brandRes] = await Promise.all([
       fetch(`${backendInternal}/categories?tree=false`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?sortBy=newest&limit=24`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?sortBy=popular&limit=24`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?collection=promo&limit=24`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?sortBy=bestsellers&limit=24`, { cache: 'no-store' }),
+      fetch(`${backendInternal}/products/storefront?sortBy=newest&limit=24&compact=true`, { cache: 'no-store' }),
+      fetch(`${backendInternal}/products/storefront?sortBy=popular&limit=24&compact=true`, { cache: 'no-store' }),
+      fetch(`${backendInternal}/products/storefront?collection=promo&limit=24&compact=true`, { cache: 'no-store' }),
+      fetch(`${backendInternal}/products/storefront?sortBy=bestsellers&limit=24&compact=true`, { cache: 'no-store' }),
       fetch(`${backendInternal}/brands`, { cache: 'no-store' }),
     ]);
 

@@ -18,7 +18,7 @@ export function GovernancePushMonitor({ isHighRanked }: { isHighRanked: boolean 
 
     const checkNotifications = async () => {
       try {
-        const res = await fetchApi('/storefront-cms/notifications/my-notifications?limit=10');
+        const res = await fetchApi('/storefront-cms/my-notifications?limit=10');
         const list = Array.isArray(res?.notifications)
           ? res.notifications
           : Array.isArray(res?.data?.notifications)

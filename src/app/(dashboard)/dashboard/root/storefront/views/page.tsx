@@ -4,8 +4,12 @@ import * as React from 'react';
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useUxConfig } from '@/lib/ux-config';
 import {
   Sliders,
+  Monitor,
+  Smartphone,
+  RefreshCw,
   Save,
   Plus,
   Trash2,
@@ -111,6 +115,126 @@ const DEFAULT_TRUST_BADGES = [
   { title: 'Garantie Constructeur', subtitle: 'Officielle Royal' },
   { title: 'Paiement Livraison', subtitle: 'Espèces à réception' },
 ];
+
+interface ProductDetailDesignVersion {
+  id: string;
+  name: string;
+  config: Record<string, any>;
+}
+
+function stripProductDetailVersionMetadata(
+  detail: Record<string, any>,
+): Record<string, any> {
+  const config = { ...detail };
+  delete config.activeDesignVersionId;
+  delete config.designVersions;
+  return config;
+}
+
+function getProductDetailDesignState(detail: Record<string, any>) {
+  const currentConfig = stripProductDetailVersionMetadata(detail);
+  const savedVersions = Array.isArray(detail.designVersions)
+    ? detail.designVersions.filter(
+        (version: any) =>
+          typeof version?.id === 'string' &&
+          typeof version?.name === 'string' &&
+          version.config &&
+          typeof version.config === 'object' &&
+          !Array.isArray(version.config),
+      )
+    : [];
+  const builtInPresets: ProductDetailDesignVersion[] = [
+    {
+      id: 'design-main',
+      name: 'Modèle 1 — Royal Classique (Défaut)',
+      config: {
+        ...currentConfig,
+        layoutPreset: 'classic',
+        imageDisplayMode: 'floating-dots',
+        enableImageZoom: true,
+        enableImageAutoplay: true,
+        mediaColumnSpan: 7,
+        galleryHeightPx: 460,
+        defaultTab: 'desc',
+      },
+    },
+    {
+      id: 'model-sidebar-structured',
+      name: 'Modèle 2 — Galerie Latérale & Fiche Structurée',
+      config: {
+        ...currentConfig,
+        layoutPreset: 'sidebar-structured',
+        imageDisplayMode: 'thumbnails-left',
+        imageAnimation: 'zoom-hover',
+        enableImageZoom: true,
+        enableImageAutoplay: true,
+        mediaColumnSpan: 6,
+        galleryHeightPx: 480,
+        defaultTab: 'specs',
+        relatedColumns: '4',
+        relatedLimit: 4,
+      },
+    },
+    {
+      id: 'model-editorial-luxe',
+      name: 'Modèle 3 — Éditorial Luxe & Avis',
+      config: {
+        ...currentConfig,
+        layoutPreset: 'editorial-luxe',
+        imageDisplayMode: 'thumbnails-bottom',
+        imageAnimation: 'fade',
+        enableImageZoom: true,
+        enableImageAutoplay: true,
+        mediaColumnSpan: 6,
+        galleryHeightPx: 520,
+        defaultTab: 'reviews',
+        relatedColumns: '4',
+        relatedLimit: 4,
+      },
+    },
+  ];
+
+  let versions: ProductDetailDesignVersion[] =
+    savedVersions.length > 0
+      ? savedVersions
+      : builtInPresets;
+
+  // Ensure all 3 built-in models are available to preview/select if only 1 default existed
+  if (savedVersions.length > 0 && savedVersions.length < 3) {
+    const existingIds = new Set(versions.map((v) => v.id));
+    for (const preset of builtInPresets) {
+      if (!existingIds.has(preset.id)) {
+        versions = [...versions, preset];
+      }
+    }
+  }
+  const activeDesignVersionId = versions.some(
+    (version) => version.id === detail.activeDesignVersionId,
+  )
+    ? detail.activeDesignVersionId
+    : versions[0].id;
+
+  return { versions, activeDesignVersionId, currentConfig };
+}
+
+function normalizeProductDetailDesign(detail: Record<string, any>) {
+  const state = getProductDetailDesignState(detail);
+  const activeVersion = state.versions.find(
+    (version) => version.id === state.activeDesignVersionId,
+  );
+  const activeConfig = { ...state.currentConfig, ...(activeVersion?.config || {}) };
+  const designVersions = state.versions.map((version) =>
+    version.id === state.activeDesignVersionId
+      ? { ...version, config: activeConfig }
+      : version,
+  );
+
+  return {
+    ...activeConfig,
+    activeDesignVersionId: state.activeDesignVersionId,
+    designVersions,
+  };
+}
 
 function AccordionElementCard({
   index,
@@ -739,7 +863,7 @@ function StorefrontViewsContent() {
       imageAnimation: 'zoom-hover',
       imageObjectFit: 'cover',
       mediaColumnSpan: 7,
-      galleryHeightPx: 540,
+      galleryHeightPx: 460,
       defaultTab: 'desc',
     },
     contact: {
@@ -941,6 +1065,16 @@ function StorefrontViewsContent() {
   const [resetModalOpen, setResetModalOpen] = React.useState(false);
   const [saveConfirmOpen, setSaveConfirmOpen] = React.useState(false);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+  const ux = useUxConfig();
+  const [splitPreviewOpen, setSplitPreviewOpen] = React.useState(false);
+  const [splitPreviewDevice, setSplitPreviewDevice] = React.useState<'desktop' | 'mobile'>('desktop');
+  const [splitPreviewTick, setSplitPreviewTick] = React.useState(0);
+
+  React.useEffect(() => {
+    if (ux.cmsSplitPreview?.defaultDevice === 'mobile' || ux.cmsSplitPreview?.defaultDevice === 'desktop') {
+      setSplitPreviewDevice(ux.cmsSplitPreview.defaultDevice);
+    }
+  }, [ux.cmsSplitPreview?.defaultDevice]);
 
   // Close all accordions whenever active view switches
   React.useEffect(() => {
@@ -965,21 +1099,27 @@ function StorefrontViewsContent() {
       const rawProds = Array.isArray(prodsRes) ? prodsRes : prodsRes?.data || [];
       setCmsProducts(rawProds);
       if (cfg?.views) {
-        setViews((prev: any) => ({
-          home: { ...prev.home, ...(cfg.views.home || {}) },
-          articles: { ...prev.articles, ...(cfg.views.articles || {}) },
-          productDetail: { ...prev.productDetail, ...(cfg.views.productDetail || {}) },
-          contact: { ...prev.contact, ...(cfg.views.contact || {}) },
-          faq: { ...prev.faq, ...(cfg.views.faq || {}) },
-          terms: { ...prev.terms, ...(cfg.views.terms || {}) },
-          privacy: { ...prev.privacy, ...(cfg.views.privacy || {}) },
-          showrooms: { ...prev.showrooms, ...(cfg.views.showrooms || {}) },
-          cart: { ...prev.cart, ...(cfg.views.cart || {}) },
-          checkout: { ...prev.checkout, ...(cfg.views.checkout || {}) },
-          compare: { ...prev.compare, ...(cfg.views.compare || {}) },
-          wishlist: { ...prev.wishlist, ...(cfg.views.wishlist || {}) },
-          trackOrder: { ...prev.trackOrder, ...(cfg.views.trackOrder || {}) },
-        }));
+        setViews((prev: any) => {
+          const productDetail = normalizeProductDetailDesign({
+            ...prev.productDetail,
+            ...(cfg.views.productDetail || {}),
+          });
+          return {
+            home: { ...prev.home, ...(cfg.views.home || {}) },
+            articles: { ...prev.articles, ...(cfg.views.articles || {}) },
+            productDetail,
+            contact: { ...prev.contact, ...(cfg.views.contact || {}) },
+            faq: { ...prev.faq, ...(cfg.views.faq || {}) },
+            terms: { ...prev.terms, ...(cfg.views.terms || {}) },
+            privacy: { ...prev.privacy, ...(cfg.views.privacy || {}) },
+            showrooms: { ...prev.showrooms, ...(cfg.views.showrooms || {}) },
+            cart: { ...prev.cart, ...(cfg.views.cart || {}) },
+            checkout: { ...prev.checkout, ...(cfg.views.checkout || {}) },
+            compare: { ...prev.compare, ...(cfg.views.compare || {}) },
+            wishlist: { ...prev.wishlist, ...(cfg.views.wishlist || {}) },
+            trackOrder: { ...prev.trackOrder, ...(cfg.views.trackOrder || {}) },
+          };
+        });
       }
       if (Array.isArray(cfg?.customViews)) {
         setCustomViews(cfg.customViews);
@@ -1011,10 +1151,26 @@ function StorefrontViewsContent() {
   const handleSaveViews = async () => {
     setSaving(true);
     try {
+      const detailState = getProductDetailDesignState(views.productDetail || {});
+      const currentConfig = stripProductDetailVersionMetadata(views.productDetail || {});
+      const designVersions = detailState.versions.map((version) =>
+        version.id === detailState.activeDesignVersionId
+          ? { ...version, config: currentConfig }
+          : version,
+      );
+      const viewsToSave = {
+        ...views,
+        productDetail: {
+          ...currentConfig,
+          activeDesignVersionId: detailState.activeDesignVersionId,
+          designVersions,
+        },
+      };
       await fetchApi('/storefront-cms/cms/views', {
         method: 'PATCH',
-        body: JSON.stringify({ views, heroSlides }),
+        body: JSON.stringify({ views: viewsToSave, heroSlides }),
       });
+      setViews(viewsToSave);
       if (activeView === 'terms') {
         await fetchApi('/storefront-cms/pages/terms', {
           method: 'PATCH',
@@ -1032,6 +1188,82 @@ function StorefrontViewsContent() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const switchProductDetailDesign = (versionId: string) => {
+    setViews((prev: any) => {
+      const current = prev.productDetail || {};
+      const state = getProductDetailDesignState(current);
+      if (state.activeDesignVersionId === versionId) return prev;
+
+      const currentConfig = stripProductDetailVersionMetadata(current);
+      const versions = state.versions.map((version) =>
+        version.id === state.activeDesignVersionId
+          ? { ...version, config: currentConfig }
+          : version,
+      );
+      const target = versions.find((version) => version.id === versionId);
+      if (!target) return prev;
+
+      return {
+        ...prev,
+        productDetail: {
+          ...target.config,
+          activeDesignVersionId: target.id,
+          designVersions: versions,
+        },
+      };
+    });
+  };
+
+  const createProductDetailDesign = () => {
+    setViews((prev: any) => {
+      const current = prev.productDetail || {};
+      const state = getProductDetailDesignState(current);
+      const currentConfig = stripProductDetailVersionMetadata(current);
+      const versions = state.versions.map((version) =>
+        version.id === state.activeDesignVersionId
+          ? { ...version, config: currentConfig }
+          : version,
+      );
+      let id = `design-${Date.now()}`;
+      let suffix = 1;
+      while (versions.some((version) => version.id === id)) {
+        id = `design-${Date.now()}-${suffix++}`;
+      }
+      const newVersion = {
+        id,
+        name: `Version ${versions.length + 1}`,
+        config: currentConfig,
+      };
+
+      return {
+        ...prev,
+        productDetail: {
+          ...currentConfig,
+          activeDesignVersionId: id,
+          designVersions: [...versions, newVersion],
+        },
+      };
+    });
+    setToastMsg('Nouvelle version créée. Personnalisez ses éléments puis enregistrez la vue.');
+  };
+
+  const renameProductDetailDesign = (versionId: string, name: string) => {
+    setViews((prev: any) => {
+      const current = prev.productDetail || {};
+      const state = getProductDetailDesignState(current);
+      const designVersions = state.versions.map((version) =>
+        version.id === versionId ? { ...version, name } : version,
+      );
+      return {
+        ...prev,
+        productDetail: {
+          ...current,
+          designVersions,
+        },
+      };
+    });
   };
 
   const handleResetDefaults = async (scope: 'view' | 'all' = 'view') => {
@@ -1149,7 +1381,7 @@ function StorefrontViewsContent() {
     ],
     productDetail: [
       { id: 'breadcrumb', label: "Fil d'Ariane & Actions Hautes", summary: 'Partage · Favoris · Comparateur', icon: <Eye className="w-4 h-4" />, visibilityKey: 'showBreadcrumb' },
-      { id: 'gallery', label: 'Galerie Médias & Zoom', summary: `${views.productDetail.mediaColumnSpan ?? 7}/12 cols · ${views.productDetail.galleryHeightPx ?? 540}px`, icon: <ImageIcon className="w-4 h-4" /> },
+      { id: 'gallery', label: 'Galerie Médias & Zoom', summary: `${views.productDetail.mediaColumnSpan ?? 7}/12 cols · ${views.productDetail.galleryHeightPx ?? 460}px`, icon: <ImageIcon className="w-4 h-4" /> },
       { id: 'purchaseInfo', label: 'Prix, Variantes, Réactions & Panier', summary: `Bouton : "${views.productDetail.addToCartText || 'Ajouter au panier'}"`, icon: <MousePointerClick className="w-4 h-4" /> },
       { id: 'trustBadges', label: 'Garanties Livraison, SAV & Paiement', summary: `${(views.productDetail.trustBadges || DEFAULT_TRUST_BADGES).length} encarts éditables`, icon: <ShieldCheck className="w-4 h-4" />, visibilityKey: 'showTrustBadges' },
       { id: 'tabs', label: 'Onglets Description, Fiche Technique & Avis', summary: `Onglet par défaut : ${views.productDetail.defaultTab || 'desc'}`, icon: <FileText className="w-4 h-4" /> },
@@ -1219,6 +1451,7 @@ function StorefrontViewsContent() {
   const viewCustomBlocks: CmsCustomBlock[] = Array.isArray(views[viewStateKey]?.customBlocks)
     ? views[viewStateKey].customBlocks
     : [];
+  const productDetailDesignState = getProductDetailDesignState(views.productDetail || {});
 
   const rawCatalog: Array<ElementMeta & { isCustomBlock?: boolean }> = [
     ...(elementCatalogByView[viewStateKey] || []),
@@ -1852,6 +2085,7 @@ function StorefrontViewsContent() {
                   { value: 'thumbnails-left', label: 'Principale + Miniatures Gauche' },
                   { value: 'grid-2x2', label: 'Grille Multi-Vues (2×2)' },
                   { value: 'single', label: 'Image Principale Seule' },
+                  { value: 'floating-dots', label: 'Image Principale + Points Flottants' },
                 ]}
               />
               <Select
@@ -1877,7 +2111,7 @@ function StorefrontViewsContent() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <Input label="Largeur Galerie (/12 cols, 5–8)" type="number" min={5} max={8} value={p.mediaColumnSpan ?? 7} onChange={(e) => setViews({ ...views, productDetail: { ...p, mediaColumnSpan: Number(e.target.value) || 7 } })} />
-              <Input label="Hauteur Galerie (px)" type="number" min={360} max={760} value={p.galleryHeightPx ?? 540} onChange={(e) => setViews({ ...views, productDetail: { ...p, galleryHeightPx: Number(e.target.value) || 540 } })} />
+              <Input label="Hauteur Galerie (px)" type="number" min={360} max={760} value={p.galleryHeightPx ?? 460} onChange={(e) => setViews({ ...views, productDetail: { ...p, galleryHeightPx: Number(e.target.value) || 460 } })} />
               <Toggle label="Zoom au Survol Souris" checked={Boolean(p.enableImageZoom)} onChange={(v) => setViews({ ...views, productDetail: { ...p, enableImageZoom: v } })} />
               <Toggle label="Autoplay Carrousel Images" checked={Boolean(p.enableImageAutoplay)} onChange={(v) => setViews({ ...views, productDetail: { ...p, enableImageAutoplay: v } })} />
             </div>
@@ -2686,6 +2920,69 @@ function StorefrontViewsContent() {
           </div>
         ) : (
           <div className="lg:col-span-9 space-y-4">
+            {activeView === 'product-detail' && (
+              <section className="rounded-3xl border border-[#E6E1D6] bg-white p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#1D232E]">
+                      Versions du design produit
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Chaque version conserve son ordre, ses réglages et le design de ses éléments.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={createProductDetailDesign}
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Créer une version</span>
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Versions du design produit">
+                  {productDetailDesignState.versions.map((version) => {
+                    const active = version.id === productDetailDesignState.activeDesignVersionId;
+                    return (
+                      <button
+                        key={version.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => switchProductDetailDesign(version.id)}
+                        className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
+                          active
+                            ? 'border-[var(--royal-primary)] bg-[var(--royal-primary)] text-[var(--royal-primary-text)]'
+                            : 'border-[#E6E1D6] bg-[#FBF9F4] text-[#1D232E] hover:border-[var(--royal-primary)]'
+                        }`}
+                      >
+                        {version.name}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="max-w-sm">
+                  <Input
+                    label="Nom de la version sélectionnée"
+                    value={
+                      productDetailDesignState.versions.find(
+                        (version) => version.id === productDetailDesignState.activeDesignVersionId,
+                      )?.name || ''
+                    }
+                    onChange={(event) =>
+                      renameProductDetailDesign(
+                        productDetailDesignState.activeDesignVersionId,
+                        event.target.value,
+                      )
+                    }
+                  />
+                </div>
+              </section>
+            )}
+
             <CmsViewSettingsBar
               viewKey={viewStateKey}
               viewLabel={currentTabInfo.label}
@@ -2712,7 +3009,71 @@ function StorefrontViewsContent() {
               }}
             />
 
-            <div className="space-y-3">
+            {ux.cmsSplitPreview?.enabled !== false && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+                <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                  <Monitor className="w-4 h-4 text-[#C59B27]" />
+                  <span className="font-bold text-slate-900">Aperçu Live Split-Screen</span>
+                  <span className="hidden sm:inline text-slate-400">·</span>
+                  <span className="hidden sm:inline text-[11px] text-slate-500">
+                    Visualisez la vitrine publique ({currentTabInfo.publicHref}) côte à côte
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {splitPreviewOpen && (
+                    <>
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSplitPreviewDevice('desktop')}
+                          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            splitPreviewDevice === 'desktop'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          <Monitor className="w-3.5 h-3.5" />
+                          Desktop
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSplitPreviewDevice('mobile')}
+                          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            splitPreviewDevice === 'mobile'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                          Mobile
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSplitPreviewTick((t) => t + 1)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-300"
+                        title="Recharger l'aperçu"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Actualiser
+                      </button>
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    variant={splitPreviewOpen ? 'gold' : 'outline'}
+                    size="sm"
+                    onClick={() => setSplitPreviewOpen((v) => !v)}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{splitPreviewOpen ? 'Masquer l’aperçu' : 'Ouvrir Split-Screen'}</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className={ux.cmsSplitPreview?.enabled !== false && splitPreviewOpen ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start' : ''}>
+            <div className={`space-y-3 ${ux.cmsSplitPreview?.enabled !== false && splitPreviewOpen ? 'xl:col-span-6' : ''}`}>
               {orderedIds.map((elemId, idx) => {
                 const meta = rawCatalog.find((e) => e.id === elemId);
                 if (!meta) return null;
@@ -2817,6 +3178,38 @@ function StorefrontViewsContent() {
                   </AccordionElementCard>
                 );
               })}
+            </div>
+
+            {ux.cmsSplitPreview?.enabled !== false && splitPreviewOpen && (
+              <div className="xl:col-span-6 xl:sticky xl:top-20 rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
+                <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="text-[11px] font-bold text-slate-700 truncate">
+                      {currentTabInfo.publicHref}
+                    </span>
+                  </div>
+                  <Link
+                    href={currentTabInfo.publicHref}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#A07B16] hover:underline shrink-0"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Nouvel onglet
+                  </Link>
+                </div>
+                <div className="flex justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <iframe
+                    key={`${currentTabInfo.publicHref}-${splitPreviewDevice}-${splitPreviewTick}`}
+                    src={`${currentTabInfo.publicHref}${currentTabInfo.publicHref.includes('?') ? '&' : '?'}cms_preview=${splitPreviewTick}`}
+                    title={`Aperçu ${currentTabInfo.label}`}
+                    className={`border-0 bg-white transition-all ${
+                      splitPreviewDevice === 'mobile' ? 'w-[375px] h-[680px]' : 'w-full h-[680px]'
+                    }`}
+                  />
+                </div>
+              </div>
+            )}
             </div>
           </div>
         )}

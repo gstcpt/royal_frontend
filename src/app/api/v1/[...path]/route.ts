@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isIP } from 'node:net';
 
 const COLLISION_BACKEND_HOSTS = new Set([
   'royal-backend.vercel.app',
@@ -48,16 +49,26 @@ async function handleProxy(
   const forwardHeaders = new Headers();
   request.headers.forEach((value, key) => {
     const lowerKey = key.toLowerCase();
-    if (!['host', 'connection', 'content-length'].includes(lowerKey)) {
+    if (
+      ![
+        'host',
+        'connection',
+        'content-length',
+        'x-forwarded-for',
+        'x-forwarded-host',
+        'x-real-ip',
+        'cf-connecting-ip',
+      ].includes(lowerKey)
+    ) {
       forwardHeaders.set(key, value);
     }
   });
 
-  const clientIp =
-    request.headers.get('x-forwarded-for') ||
-    request.headers.get('x-real-ip') ||
-    '127.0.0.1';
-  forwardHeaders.set('x-forwarded-for', clientIp);
+  const trustedClientIp = request.headers.get('x-real-ip')?.trim();
+  if (trustedClientIp && isIP(trustedClientIp)) {
+    forwardHeaders.set('x-real-ip', trustedClientIp);
+    forwardHeaders.set('x-forwarded-for', trustedClientIp);
+  }
 
   const init: RequestInit = {
     method: request.method,

@@ -4,9 +4,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Sparkles,
   Save,
-  Eye,
-  EyeOff,
-  Compass,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
@@ -102,7 +99,6 @@ export default function AiProviderRootPage() {
   });
   const [groqModels, setGroqModels] = useState<{ id: string; label: string }[]>(DEFAULT_GROQ_MODELS);
   const [loadingModels, setLoadingModels] = useState(false);
-  const [showKeys, setShowKeys] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -290,14 +286,21 @@ export default function AiProviderRootPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Button variant="outline" size="sm" onClick={() => setShowKeys((s) => !s)}>
-            {showKeys ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{showKeys ? 'Masquer Clés' : 'Afficher Clés'}</span>
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => { setGuideIndex(0); setGuideOpen(true); }}>
-            <Compass className="w-3.5 h-3.5 text-[#C59B27]" />
-            <span>Guide Clés Gratuites</span>
-          </Button>
+          <div className="flex items-center gap-3 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4] px-3 py-2">
+            <div className="leading-tight">
+              <span className="block text-[10px] font-black uppercase tracking-wide text-[#1D232E]">Moteur IA</span>
+              <span className={`block text-[10px] font-semibold ${config.enabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+                {config.enabled ? 'Activé' : 'Désactivé'}
+              </span>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={config.enabled}
+              onChange={(v) => setConfig((prev) => ({ ...prev, enabled: v }))}
+              ariaLabel="Activer le moteur IA global"
+            />
+          </div>
           <Button variant="outline" size="sm" onClick={handleTestAi} isLoading={testing}>
             <Zap className="w-3.5 h-3.5 text-amber-600" />
             <span>Tester Failover Workers</span>
@@ -332,27 +335,21 @@ export default function AiProviderRootPage() {
         </div>
       ) : (
         <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Card 1: Activation & 2 Modes */}
-          <div className="lg:col-span-12 bg-white rounded-2xl border border-[#E6E1D6] p-5 sm:p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-              <div className="flex items-center gap-2">
-                <Bot className="w-4 h-4 text-[#C59B27]" />
-                <h2 className="text-sm font-bold text-[#1D232E]">
-                  Activation Globale, Priorité Workers &amp; Modes d&apos;Usage
-                </h2>
+          <div className="lg:col-span-12 rounded-2xl border border-[#E6E1D6] bg-white p-4 sm:p-5 shadow-xs">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] md:items-center">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBF6E8] text-[#A47C13]">
+                  <Bot className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-[#1D232E]">Priorité &amp; bascule automatique</h2>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    Le worker prioritaire répond en premier. L&apos;autre prend automatiquement le relais en cas d&apos;indisponibilité.
+                  </p>
+                </div>
               </div>
-              <Toggle
-                compact
-                size="sm"
-                checked={config.enabled}
-                onChange={(v) => setConfig({ ...config, enabled: v })}
-                ariaLabel="Activer le moteur IA global"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <Select
-                label="Worker 1 Prioritaire (Worker 2 = Backup Auto) *"
+                label="Worker prioritaire"
                 value={config.provider}
                 onChange={(e) => setConfig({ ...config, provider: e.target.value as 'GEMINI' | 'GROQ' })}
                 options={[
@@ -360,117 +357,113 @@ export default function AiProviderRootPage() {
                   { label: 'Worker 1 : Groq Cloud (Backup : Gemini)', value: 'GROQ' },
                 ]}
               />
+            </div>
+          </div>
+
+          <div className={`relative overflow-hidden rounded-2xl border bg-white p-5 sm:p-6 shadow-xs lg:col-span-6 ${config.provider === 'GEMINI' ? 'border-[#D9C27E] ring-1 ring-[#C59B27]/20' : 'border-[#E6E1D6]'}`}>
+            <div className={`absolute inset-x-0 top-0 h-1 ${config.provider === 'GEMINI' ? 'bg-[#C59B27]' : 'bg-slate-200'}`} />
+            <div className="mb-5 flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBF6E8] text-[#A47C13]">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      {config.provider === 'GEMINI' ? 'Worker 1' : 'Worker 2'}
+                    </span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${config.provider === 'GEMINI' ? 'border-[#E6D6A6] bg-[#FBF6E8] text-[#9A7414]' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+                      {config.provider === 'GEMINI' ? 'Prioritaire' : 'Relais automatique'}
+                    </span>
+                  </div>
+                  <h3 className="truncate text-sm font-bold text-[#1D232E]">Google AI Studio · Gemini</h3>
+                  <p className="mt-1 text-[10px] text-slate-500">Génération rapide et prise en charge FR / AR</p>
+                </div>
+              </div>
+              <GuideInfoButton onClick={() => { setGuideIndex(0); setGuideOpen(true); }} />
+            </div>
+
+            <div className="space-y-4">
               <Input
-                label="Ton Éditorial Royal"
-                value={config.defaultTone}
-                onChange={(e) => setConfig({ ...config, defaultTone: e.target.value })}
+                label="Clé API Google Gemini"
+                type="password"
+                placeholder="AIzaSy..."
+                value={config.geminiApiKey}
+                onChange={(e) => setConfig({ ...config, geminiApiKey: e.target.value })}
               />
-              <div className="p-3 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6] flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-[#1D232E] block">Mode 1 : Récaps Vues d&apos;Ensemble</span>
-                  <span className="text-[10px] text-slate-500">Synthèses IA par section</span>
-                </div>
-                <Toggle
-                  compact
-                  size="sm"
-                  checked={config.enableOverviewRecaps}
-                  onChange={(v) => setConfig({ ...config, enableOverviewRecaps: v, enableAnalyticsInsights: v })}
-                />
-              </div>
-              <div className="p-3 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6] flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-[#1D232E] block">Mode 2 : Auto-Remplissage Modales</span>
-                  <span className="text-[10px] text-slate-500">Formulaires Ajout &amp; Édition</span>
-                </div>
-                <Toggle
-                  compact
-                  size="sm"
-                  checked={config.enableFormAutofill}
-                  onChange={(v) => setConfig({ ...config, enableFormAutofill: v, enableCatalogCopy: v })}
-                />
-              </div>
+              <Select
+                label="Modèle Gemini"
+                value={config.geminiModel}
+                onChange={(e) => setConfig({ ...config, geminiModel: e.target.value })}
+                options={[
+                  { label: 'gemini-2.5-flash (Dernier — Équilibré & Rapide)', value: 'gemini-2.5-flash' },
+                  { label: 'gemini-2.0-flash (Rapide FR/AR)', value: 'gemini-2.0-flash' },
+                  { label: 'gemini-2.5-flash-lite (Ultra léger)', value: 'gemini-2.5-flash-lite' },
+                ]}
+              />
             </div>
           </div>
 
-          {/* Card 2: Google Gemini */}
-          <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E6E1D6] p-5 sm:p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-4 h-4 text-[#C59B27] shrink-0" />
-                <h3 className="text-sm font-bold text-[#1D232E] truncate">
-                  {config.provider === 'GEMINI' ? 'Worker 1' : 'Worker 2'} — Google AI Studio (Gemini)
-                </h3>
-                <GuideInfoButton onClick={() => { setGuideIndex(0); setGuideOpen(true); }} />
+          <div className={`relative overflow-hidden rounded-2xl border bg-white p-5 sm:p-6 shadow-xs lg:col-span-6 ${config.provider === 'GROQ' ? 'border-[#D9C27E] ring-1 ring-[#C59B27]/20' : 'border-[#E6E1D6]'}`}>
+            <div className={`absolute inset-x-0 top-0 h-1 ${config.provider === 'GROQ' ? 'bg-[#C59B27]' : 'bg-slate-200'}`} />
+            <div className="mb-5 flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3F4F6] text-slate-600">
+                  <Zap className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      {config.provider === 'GROQ' ? 'Worker 1' : 'Worker 2'}
+                    </span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${config.provider === 'GROQ' ? 'border-[#E6D6A6] bg-[#FBF6E8] text-[#9A7414]' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+                      {config.provider === 'GROQ' ? 'Prioritaire' : 'Relais automatique'}
+                    </span>
+                  </div>
+                  <h3 className="truncate text-sm font-bold text-[#1D232E]">Groq Cloud · LPU</h3>
+                  <p className="mt-1 text-[10px] text-slate-500">Worker de secours avec synchronisation des modèles actifs</p>
+                </div>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                1 500 req/jour
-              </span>
-            </div>
-
-            <Input
-              label="Clé API Google Gemini"
-              type={showKeys ? 'text' : 'password'}
-              placeholder="AIzaSy..."
-              value={config.geminiApiKey}
-              onChange={(e) => setConfig({ ...config, geminiApiKey: e.target.value })}
-            />
-
-            <Select
-              label="Modèle Gemini"
-              value={config.geminiModel}
-              onChange={(e) => setConfig({ ...config, geminiModel: e.target.value })}
-              options={[
-                { label: 'gemini-2.5-flash (Dernier — Équilibré & Rapide)', value: 'gemini-2.5-flash' },
-                { label: 'gemini-2.0-flash (Rapide FR/AR)', value: 'gemini-2.0-flash' },
-                { label: 'gemini-2.5-flash-lite (Ultra léger)', value: 'gemini-2.5-flash-lite' },
-              ]}
-            />
-          </div>
-
-          {/* Card 3: Groq */}
-          <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E6E1D6] p-5 sm:p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <Zap className="w-4 h-4 text-[#C59B27] shrink-0" />
-                <h3 className="text-sm font-bold text-[#1D232E] truncate">
-                  {config.provider === 'GROQ' ? 'Worker 1' : 'Worker 2'} — Groq Cloud LPU
-                </h3>
+              <div className="flex shrink-0 items-start gap-2">
                 <GuideInfoButton onClick={() => { setGuideIndex(1); setGuideOpen(true); }} />
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleFetchGroqModels(false)}
-                  disabled={loadingModels}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] hover:bg-[#F3E9C9] transition cursor-pointer disabled:opacity-50"
-                  title="Synchroniser les modèles actifs de votre compte Groq"
-                >
-                  <RefreshCw className={`w-3 h-3 ${loadingModels ? 'animate-spin' : ''}`} />
-                  <span>Modèles Live</span>
-                </button>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                  Quota Gratuit
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-800">
+                  Quota gratuit
                 </span>
               </div>
             </div>
 
-            <Input
-              label="Clé API Groq"
-              type={showKeys ? 'text' : 'password'}
-              placeholder="gsk_..."
-              value={config.groqApiKey}
-              onChange={(e) => setConfig({ ...config, groqApiKey: e.target.value })}
-            />
+            <div className="space-y-4">
+              <Input
+                label="Clé API Groq"
+                type="password"
+                placeholder="gsk_..."
+                value={config.groqApiKey}
+                onChange={(e) => setConfig({ ...config, groqApiKey: e.target.value })}
+              />
 
-            <Select
-              label="Modèle Groq"
-              value={config.groqModel}
-              onChange={(e) => setConfig({ ...config, groqModel: e.target.value })}
-              options={groqSelectOptions}
-            />
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <Select
+                    label="Modèle Groq"
+                    value={config.groqModel}
+                    onChange={(e) => setConfig({ ...config, groqModel: e.target.value })}
+                    options={groqSelectOptions}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleFetchGroqModels(false)}
+                  disabled={loadingModels}
+                  className="mb-0.5 inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-[#E6D6A6] bg-[#FBF6E8] px-3 text-[10px] font-bold text-[#9A7414] transition hover:bg-[#F3E9C9] disabled:opacity-50"
+                  title="Synchroniser les modèles actifs de votre compte Groq"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loadingModels ? 'animate-spin' : ''}`} />
+                  <span>Actualiser</span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Card 4: Contrôle Granulaire ON/OFF des Vues d'Ensemble */}
           <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E6E1D6] p-5 sm:p-6 space-y-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
               <div className="flex items-center gap-2">
@@ -480,7 +473,17 @@ export default function AiProviderRootPage() {
                   <p className="text-[11px] text-slate-500">Activez ou masquez la synthèse IA sur chaque vue d&apos;ensemble</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 rounded-lg border border-[#E6E1D6] bg-[#FBF9F4] px-2.5 py-1.5">
+                  <span className="text-[10px] font-semibold text-slate-600">Mode actif</span>
+                  <Toggle
+                    compact
+                    size="sm"
+                    checked={config.enableOverviewRecaps}
+                    onChange={(v) => setConfig((prev) => ({ ...prev, enableOverviewRecaps: v, enableAnalyticsInsights: v }))}
+                    ariaLabel="Activer les récaps IA des vues d'ensemble"
+                  />
+                </div>
                 <button type="button" onClick={() => setAllRecapTargets(true)} className="px-2.5 py-1 rounded-lg bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] text-[10px] font-bold cursor-pointer">
                   Tout ON
                 </button>
@@ -520,7 +523,6 @@ export default function AiProviderRootPage() {
             </div>
           </div>
 
-          {/* Card 5: Contrôle Granulaire ON/OFF des Formulaires Ajout/Édition */}
           <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E6E1D6] p-5 sm:p-6 space-y-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
               <div className="flex items-center gap-2">
@@ -530,7 +532,17 @@ export default function AiProviderRootPage() {
                   <p className="text-[11px] text-slate-500">Choisissez dans quelles modales Ajout / Édition le bouton IA apparaît</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 rounded-lg border border-[#E6E1D6] bg-[#FBF9F4] px-2.5 py-1.5">
+                  <span className="text-[10px] font-semibold text-slate-600">Mode actif</span>
+                  <Toggle
+                    compact
+                    size="sm"
+                    checked={config.enableFormAutofill}
+                    onChange={(v) => setConfig((prev) => ({ ...prev, enableFormAutofill: v, enableCatalogCopy: v }))}
+                    ariaLabel="Activer l'auto-remplissage IA"
+                  />
+                </div>
                 <button type="button" onClick={() => setAllFormTargets(true)} className="px-2.5 py-1 rounded-lg bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] text-[10px] font-bold cursor-pointer">
                   Tout ON
                 </button>

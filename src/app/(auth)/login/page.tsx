@@ -10,10 +10,24 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useI18nStore } from '@/stores/i18n.store';
 import { Lock, Mail, ArrowRight, AlertCircle, CheckCircle2, KeyRound, RefreshCw, Eye, EyeOff } from 'lucide-react';
 
+function getSafeRedirectTarget(destination: string | null): string {
+  if (!destination || !destination.startsWith('/') || destination.startsWith('//') || destination.includes('\\')) {
+    return '/dashboard';
+  }
+
+  try {
+    const resolved = new URL(destination, 'https://royalelectro.invalid');
+    if (resolved.origin !== 'https://royalelectro.invalid') return '/dashboard';
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return '/dashboard';
+  }
+}
+
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const explicitRedirect = searchParams.get('redirect');
+  const redirectTarget = getSafeRedirectTarget(searchParams.get('redirect'));
 
   const { login, verifyEmail, resendVerification } = useAuthStore();
   const { t } = useI18nStore();
@@ -48,9 +62,8 @@ function LoginFormContent() {
     try {
       const user = await login(data);
       setSuccessMessage(`Bienvenue, ${user.firstName} ${user.lastName} !`);
-      const targetUrl = explicitRedirect || '/dashboard';
       setTimeout(() => {
-        router.push(targetUrl);
+        router.push(redirectTarget);
       }, 500);
     } catch (err: any) {
       const msg = String(err?.message || 'Identifiants invalides ou problème de connexion.');
@@ -74,7 +87,7 @@ function LoginFormContent() {
     try {
       const user = await verifyEmail(needsVerifyEmail, verifyOtp.trim());
       setSuccessMessage(`Email vérifié ! Bienvenue ${user.firstName}.`);
-      setTimeout(() => router.push(explicitRedirect || '/dashboard'), 600);
+      setTimeout(() => router.push(redirectTarget), 600);
     } catch (err: any) {
       setErrorMessage(err?.message || 'Code de vérification invalide ou expiré.');
     } finally {

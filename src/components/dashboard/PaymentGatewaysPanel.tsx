@@ -81,6 +81,21 @@ export function PaymentGatewaysPanel({
         "Réglez instantanément par Wallet Flouci ou carte bancaire tunisienne.",
       successUrl: "/order-confirmation",
       failUrl: "/checkout?paymentError=flouci",
+      verification: {
+        enabled: false,
+        endpointPath: "",
+        method: "GET",
+        headersTemplate: "{}",
+        bodyTemplate: "{}",
+        statusPath: "",
+        successStatuses: "PAID,SUCCESS,COMPLETED",
+        paymentIdPath: "",
+        transactionIdPath: "",
+        amountPath: "",
+        currencyPath: "",
+        amountUnit: "MILLIMES",
+        returnPaymentIdQueryParam: "payment_id",
+      },
     },
     clictopay: {
       enabled: false,
@@ -110,7 +125,14 @@ export function PaymentGatewaysPanel({
       setConfig((prev) => ({
         ...prev,
         ...v,
-        flouci: { ...prev.flouci, ...(v.flouci || {}) },
+        flouci: {
+          ...prev.flouci,
+          ...(v.flouci || {}),
+          verification: {
+            ...prev.flouci.verification,
+            ...(v.flouci?.verification || {}),
+          },
+        },
         clictopay: { ...prev.clictopay, ...(v.clictopay || {}) },
       }));
     } catch (err: any) {
@@ -335,6 +357,224 @@ export function PaymentGatewaysPanel({
                 })
               }
             />
+          </div>
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-bold text-amber-950">Vérification serveur Flouci (fail-closed)</h4>
+                <p className="mt-1 text-[11px] text-amber-900">
+                  Le retour navigateur ne confirme jamais un paiement. Activez uniquement après saisie du contrat officiel de vérification. Hôte verrouillé sur developers.flouci.com.
+                </p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={config.flouci.verification.enabled}
+                onChange={(v) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, enabled: v },
+                    },
+                  })
+                }
+                ariaLabel="Activer la vérification serveur Flouci"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Chemin officiel de vérification"
+                placeholder="/api/payment/{paymentId}"
+                value={config.flouci.verification.endpointPath}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, endpointPath: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Select
+                label="Méthode HTTP"
+                value={config.flouci.verification.method}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, method: e.target.value },
+                    },
+                  })
+                }
+                options={[
+                  { label: "GET", value: "GET" },
+                  { label: "POST", value: "POST" },
+                ]}
+              />
+              <Input
+                label="Chemin JSON du statut"
+                placeholder="result.status"
+                value={config.flouci.verification.statusPath}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, statusPath: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Input
+                label="Statuts exacts de paiement réussi"
+                placeholder="PAID,SUCCESS"
+                value={config.flouci.verification.successStatuses}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, successStatuses: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Input
+                label="Chemin JSON de l’identifiant paiement"
+                placeholder="result.payment_id"
+                value={config.flouci.verification.paymentIdPath}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, paymentIdPath: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Input
+                label="Chemin JSON de l’identifiant transaction"
+                placeholder="result.transaction_id"
+                value={config.flouci.verification.transactionIdPath}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, transactionIdPath: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Input
+                label="Chemin JSON du montant"
+                placeholder="result.amount"
+                value={config.flouci.verification.amountPath}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, amountPath: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Select
+                label="Unité du montant retourné"
+                value={config.flouci.verification.amountUnit}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, amountUnit: e.target.value },
+                    },
+                  })
+                }
+                options={[
+                  { label: "Dinar tunisien (TND)", value: "TND" },
+                  { label: "Millimes (÷ 1000)", value: "MILLIMES" },
+                ]}
+              />
+              <Input
+                label="Chemin JSON de la devise"
+                placeholder="result.currency"
+                value={config.flouci.verification.currencyPath}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: { ...config.flouci.verification, currencyPath: e.target.value },
+                    },
+                  })
+                }
+              />
+              <Input
+                label="Paramètre de retour contenant l’identifiant"
+                placeholder="payment_id"
+                value={config.flouci.verification.returnPaymentIdQueryParam}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    flouci: {
+                      ...config.flouci,
+                      verification: {
+                        ...config.flouci.verification,
+                        returnPaymentIdQueryParam: e.target.value,
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="text-xs font-semibold text-slate-700">
+                Modèle d’en-têtes JSON
+                <textarea
+                  rows={3}
+                  spellCheck={false}
+                  value={config.flouci.verification.headersTemplate}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      flouci: {
+                        ...config.flouci,
+                        verification: { ...config.flouci.verification, headersTemplate: e.target.value },
+                      },
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#E6E1D6] px-3 py-2 font-mono text-[11px]"
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Corps JSON (POST uniquement)
+                <textarea
+                  rows={3}
+                  spellCheck={false}
+                  value={config.flouci.verification.bodyTemplate}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      flouci: {
+                        ...config.flouci,
+                        verification: { ...config.flouci.verification, bodyTemplate: e.target.value },
+                      },
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#E6E1D6] px-3 py-2 font-mono text-[11px]"
+                />
+              </label>
+            </div>
+            <p className="text-[10px] text-amber-900">
+              Variables autorisées : {'{paymentId}'}, {'{orderReference}'}, {'{amountTnd}'}, {'{currency}'}, {'{appToken}'}, {'{appSecret}'}. Ne collez jamais de secrets directement dans les modèles.
+            </p>
           </div>
         </div>
 

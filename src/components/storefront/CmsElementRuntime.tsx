@@ -23,6 +23,7 @@ import { getSafeImageUrl } from '@/lib/cart-session';
 import { fetchAllPaginated } from '@/lib/api';
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
 import { useI18nStore } from '@/stores/i18n.store';
+import { getFormFields, useFormsConfig } from '@/lib/forms-config';
 import { ProductCard, StorefrontProduct } from './ProductCard';
 
 export function CmsElementWrapper({
@@ -128,8 +129,24 @@ export function CmsViewCodeInjector({
   return <style data-cms-view-css={domId}>{css}</style>;
 }
 
-function EmbeddedContactWidget({ title, subtitle, badgeText }: { title?: string; subtitle?: string; badgeText?: string }) {
-  const [form, setForm] = React.useState({ fullName: '', phone: '', email: '', subject: '', message: '' });
+function EmbeddedDynamicFormWidget({
+  formId,
+  title,
+  subtitle,
+  badgeText,
+}: {
+  formId?: string;
+  title?: string;
+  subtitle?: string;
+  badgeText?: string;
+}) {
+  const formsConfig = useFormsConfig();
+  const { locale } = useI18nStore();
+  const activeFormDef =
+    formsConfig.forms.find((f) => f.id === (formId || 'contact')) || formsConfig.forms[0];
+  const visibleFields = (activeFormDef?.fields || []).filter((f) => f.visible);
+
+  const [values, setValues] = React.useState<Record<string, string>>({});
   const [sending, setSending] = React.useState(false);
   const [done, setDone] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -139,14 +156,30 @@ function EmbeddedContactWidget({ title, subtitle, badgeText }: { title?: string;
     setSending(true);
     setError('');
     try {
+      const fullName =
+        values.fullName ||
+        [values.firstName, values.lastName].filter(Boolean).join(' ') ||
+        values.authorName ||
+        'Visiteur Royal';
+      const extras = visibleFields
+        .filter((f) => !['fullName', 'firstName', 'lastName', 'phone', 'email', 'subject', 'message'].includes(f.key) && (values[f.key] || '').trim())
+        .map((f) => `${f.label}: ${(values[f.key] || '').trim()}`)
+        .join('\n');
+      const finalMsg = [values.message || '', extras].filter(Boolean).join('\n\n') || `Formulaire: ${activeFormDef?.title || formId}`;
       const res = await fetch('/api/v1/storefront-cms/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          phone: (values.phone || '').trim() || undefined,
+          email: (values.email || '').trim() || undefined,
+          subject: (values.subject || '').trim() || activeFormDef?.title || 'Formulaire Boutique',
+          message: finalMsg,
+        }),
       });
       if (res.ok) {
         setDone(true);
-        setForm({ fullName: '', phone: '', email: '', subject: '', message: '' });
+        setValues({});
       } else {
         const j = await res.json().catch(() => null);
         setError(j?.message || 'Erreur lors de l’envoi.');
@@ -165,56 +198,54 @@ function EmbeddedContactWidget({ title, subtitle, badgeText }: { title?: string;
           {badgeText}
         </span>
       )}
-      {title && <h2 className="font-heading font-extrabold text-2xl text-[var(--royal-ink)]">{title}</h2>}
-      {subtitle && <p className="text-xs sm:text-sm text-slate-500 mt-1 mb-5">{subtitle}</p>}
+      <h2 className="font-heading font-extrabold text-2xl text-[var(--royal-ink)]">
+        {title || activeFormDef?.title || 'Formulaire'}
+      </h2>
+      {(subtitle || activeFormDef?.description) && (
+        <p className="text-xs sm:text-sm text-slate-500 mt-1 mb-5">
+          {subtitle || activeFormDef?.description}
+        </p>
+      )}
       {done ? (
         <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>Votre message a bien été transmis à notre équipe.</span>
+          <span>Votre demande a bien été transmise à notre équipe.</span>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              placeholder="Nom complet *"
-              className="px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
-            />
-            <input
-              type="text"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="Téléphone"
-              className="px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
-            />
+            {visibleFields.map((field) => {
+              const lbl = locale === 'ar' && field.labelAr ? field.labelAr : field.label;
+              const colCls = field.width === 'half' ? '' : 'sm:col-span-2';
+              const val = values[field.key] || '';
+              return (
+                <div key={field.key} className={colCls}>
+                  <label className="block font-bold text-[#1D232E] mb-1">
+                    {lbl} {field.required ? '*' : ''}
+                  </label>
+                  {field.type === 'textarea' ? (
+                    <textarea
+                      required={field.required}
+                      rows={4}
+                      value={val}
+                      onChange={(e) => setValues((p) => ({ ...p, [field.key]: e.target.value }))}
+                      placeholder={field.placeholder || lbl}
+                      className="w-full px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
+                    />
+                  ) : (
+                    <input
+                      type={field.type === 'email' ? 'email' : field.type === 'tel' ? 'tel' : field.type === 'number' ? 'number' : 'text'}
+                      required={field.required}
+                      value={val}
+                      onChange={(e) => setValues((p) => ({ ...p, [field.key]: e.target.value }))}
+                      placeholder={field.placeholder || lbl}
+                      className="w-full px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="E-mail"
-              className="px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
-            />
-            <input
-              type="text"
-              value={form.subject}
-              onChange={(e) => setForm({ ...form, subject: e.target.value })}
-              placeholder="Sujet"
-              className="px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
-            />
-          </div>
-          <textarea
-            required
-            rows={4}
-            value={form.message}
-            onChange={(e) => setForm({ ...form, message: e.target.value })}
-            placeholder="Votre message *"
-            className="w-full px-4 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FBF9F4]"
-          />
           {error && <p className="text-rose-600 font-semibold">{error}</p>}
           <button
             type="submit"
@@ -300,7 +331,7 @@ export function CmsCustomBlockRenderer({
 
   React.useEffect(() => {
     if (block.type === 'PRODUCT_GRID' && (!propProducts || propProducts.length === 0)) {
-      fetchAllPaginated<StorefrontProduct>('/products/storefront', 200)
+      fetchAllPaginated<StorefrontProduct>('/products/storefront?compact=true', 200)
         .then(({ items }) => setLoadedProducts(items || []))
         .catch(() => {});
     }
@@ -328,6 +359,16 @@ export function CmsCustomBlockRenderer({
         (p) => p.category?.slug && block.targetCategorySlugs!.includes(p.category.slug),
       );
     }
+    const sortBy = block.sortBy || 'newest';
+    filteredProducts = [...filteredProducts].sort((a: any, b: any) => {
+      if (sortBy === 'best_selling') return Number(b.salesCount || b.soldCount || 0) - Number(a.salesCount || a.soldCount || 0);
+      if (sortBy === 'best_rated') return Number(b.rating || 0) - Number(a.rating || 0);
+      if (sortBy === 'most_viewed') return Number(b.viewCount || 0) - Number(a.viewCount || 0);
+      if (sortBy === 'highest_stock') return Number(b.availableStock ?? b.stockQuantity ?? 0) - Number(a.availableStock ?? a.stockQuantity ?? 0);
+      if (sortBy === 'price_asc') return Number(a.discountPrice || a.sellingPrice || 0) - Number(b.discountPrice || b.sellingPrice || 0);
+      if (sortBy === 'price_desc') return Number(b.discountPrice || b.sellingPrice || 0) - Number(a.discountPrice || a.sellingPrice || 0);
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
     filteredProducts = filteredProducts.slice(0, block.limit || 8);
   }
 
@@ -336,6 +377,13 @@ export function CmsCustomBlockRenderer({
     filteredCats = block.targetCategorySlugs
       .map((s) => categoriesPool.find((c) => c.slug === s))
       .filter(Boolean);
+  }
+  if (block.type === 'CATEGORY_STRIP' && block.sortBy) {
+    filteredCats = [...filteredCats].sort((a: any, b: any) => {
+      if (block.sortBy === 'highest_stock') return Number(b._count?.products || b.productCount || 0) - Number(a._count?.products || a.productCount || 0);
+      if (block.sortBy === 'name_asc') return String(a.name || '').localeCompare(String(b.name || ''));
+      return 0;
+    });
   }
 
   const colCls =
@@ -501,7 +549,12 @@ export function CmsCustomBlockRenderer({
         )}
 
         {block.type === 'CONTACT_EMBED' && (
-          <EmbeddedContactWidget title={block.title} subtitle={block.subtitle} badgeText={block.badgeText} />
+          <EmbeddedDynamicFormWidget
+            formId={block.formId || 'contact'}
+            title={block.title}
+            subtitle={block.subtitle}
+            badgeText={block.badgeText}
+          />
         )}
 
         {block.type === 'HTML_CUSTOM' && block.rawHtml && (

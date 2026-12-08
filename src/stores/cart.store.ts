@@ -54,6 +54,9 @@ interface CartState {
   cart: Cart | null;
   isLoading: boolean;
   itemCount: number;
+  isDrawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
   fetchCart: () => Promise<void>;
   addItem: (item: AddItemDto) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
@@ -72,6 +75,9 @@ export const useCartStore = create<CartState>((set, get) => ({
   cart: null,
   isLoading: false,
   itemCount: 0,
+  isDrawerOpen: false,
+  openDrawer: () => set({ isDrawerOpen: true }),
+  closeDrawer: () => set({ isDrawerOpen: false }),
 
   isInCart: (productId: string) => {
     const items = get().cart?.items || [];
@@ -120,9 +126,10 @@ export const useCartStore = create<CartState>((set, get) => ({
         const json = await res.json();
         const cartData = json.data || json;
         if (cartData && Array.isArray(cartData.items)) {
-          set({ cart: cartData, itemCount: countCartItems(cartData) });
+          set({ cart: cartData, itemCount: countCartItems(cartData), isDrawerOpen: true });
         } else {
           await get().fetchCart();
+          set({ isDrawerOpen: true });
         }
       } else {
         set({ itemCount: prevCount });

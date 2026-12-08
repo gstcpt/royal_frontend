@@ -6,6 +6,7 @@ import { ScrollToTop } from '@/components/common/ScrollToTop';
 import { MaintenanceGate } from '@/components/storefront/MaintenanceGate';
 import { CmsGlobalCodeInjector } from '@/components/storefront/CmsElementRuntime';
 import { AbandonedCartRecoveryBanner } from '@/components/storefront/AbandonedCartRecoveryBanner';
+import { GrowthExperiencesRuntime } from '@/components/storefront/GrowthExperiencesRuntime';
 
 export default function PublicLayout({
   children,
@@ -31,6 +32,9 @@ export default function PublicLayout({
 
       {/* Floating Scroll To Top Button */}
       <ScrollToTop />
+
+      {/* ROOT-Configurable First-Visit Popup & Cookie Consent Runtime (OFF by default) */}
+      <GrowthExperiencesRuntime />
 
       {/* Luxury Dark Obsidian Footer */}
       <StorefrontFooter />

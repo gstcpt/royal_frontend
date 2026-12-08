@@ -36,6 +36,38 @@ export interface MarketingPixelsConfig {
   metaCatalogDefaultCategory?: string;
 }
 
+type ConsentCategory = 'analytics' | 'marketing' | 'personalization';
+
+function hasConsent(category: ConsentCategory): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.__royalConsent?.categories?.[category] === true;
+}
+
+function synchronizePixelConsent() {
+  if (typeof window === 'undefined') return;
+  const analyticsAllowed = hasConsent('analytics');
+  const marketingAllowed = hasConsent('marketing');
+
+  if (typeof window.fbq === 'function') {
+    window.fbq('consent', marketingAllowed ? 'grant' : 'revoke');
+  }
+  if (typeof window.gtag === 'function') {
+    window.gtag('consent', 'update', {
+      analytics_storage: analyticsAllowed ? 'granted' : 'denied',
+      ad_storage: marketingAllowed ? 'granted' : 'denied',
+      ad_user_data: marketingAllowed ? 'granted' : 'denied',
+      ad_personalization: marketingAllowed ? 'granted' : 'denied',
+    });
+  }
+  if (window.ttq) {
+    if (marketingAllowed && typeof window.ttq.enableCookie === 'function') {
+      window.ttq.enableCookie();
+    } else if (!marketingAllowed && typeof window.ttq.disableCookie === 'function') {
+      window.ttq.disableCookie();
+    }
+  }
+}
+
 const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
   metaPixelEnabled: false,
   metaPixelId: '',
@@ -86,8 +118,10 @@ function buildMarketingEventId(eventName: string, payload?: Record<string, any>)
 export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   window.__royalPixelsConfig = cfg;
+  const analyticsAllowed = hasConsent('analytics');
+  const marketingAllowed = hasConsent('marketing');
 
-  if (cfg.metaPixelEnabled && cfg.metaPixelId.trim()) {
+  if (marketingAllowed && cfg.metaPixelEnabled && cfg.metaPixelId.trim()) {
     const id = cfg.metaPixelId.trim().replace(/'/g, '');
     if (!document.getElementById('royal-meta-pixel-script')) {
       const s = document.createElement('script');
@@ -100,7 +134,7 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
     }
   }
 
-  if (cfg.tiktokPixelEnabled && cfg.tiktokPixelId.trim()) {
+  if (marketingAllowed && cfg.tiktokPixelEnabled && cfg.tiktokPixelId.trim()) {
     const id = cfg.tiktokPixelId.trim().replace(/'/g, '');
     if (!document.getElementById('royal-tiktok-pixel-script')) {
       const s = document.createElement('script');
@@ -112,7 +146,7 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
     }
   }
 
-  if (cfg.ga4Enabled && cfg.ga4MeasurementId.trim()) {
+  if (analyticsAllowed && cfg.ga4Enabled && cfg.ga4MeasurementId.trim()) {
     const id = cfg.ga4MeasurementId.trim().replace(/'/g, '');
     if (!document.getElementById('royal-ga4-lib')) {
       const lib = document.createElement('script');
@@ -130,7 +164,7 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
     }
   }
 
-  if (cfg.gtmEnabled && cfg.gtmContainerId.trim()) {
+  if (marketingAllowed && cfg.gtmEnabled && cfg.gtmContainerId.trim()) {
     const id = cfg.gtmContainerId.trim().replace(/'/g, '');
     if (!document.getElementById('royal-gtm-script')) {
       const s = document.createElement('script');
@@ -140,7 +174,7 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
     }
   }
 
-  if (cfg.snapPixelEnabled && cfg.snapPixelId.trim()) {
+  if (marketingAllowed && cfg.snapPixelEnabled && cfg.snapPixelId.trim()) {
     const id = cfg.snapPixelId.trim().replace(/'/g, '');
     if (!document.getElementById('royal-snap-pixel-script')) {
       const s = document.createElement('script');
@@ -160,6 +194,16 @@ declare global {
     dataLayer?: any[];
     snaptr?: (...args: any[]) => void;
     __royalPixelsConfig?: MarketingPixelsConfig;
+    __royalConsent?: {
+      categories?: {
+        analytics?: boolean;
+        marketing?: boolean;
+        personalization?: boolean;
+        essential?: boolean;
+      };
+      savedAt?: number;
+      decision?: string;
+    };
   }
 }
 
@@ -203,6 +247,7 @@ function sendInternalTelemetry(payload: {
   metadata?: Record<string, any>;
 }) {
   if (typeof window === 'undefined') return;
+  if (!hasConsent('analytics')) return;
   try {
     const urlParams = new URLSearchParams(window.location.search);
     const body = JSON.stringify({
@@ -234,22 +279,25 @@ export function trackMarketingEvent(
   payload?: Record<string, any>,
 ) {
   if (typeof window === 'undefined') return;
+  const analyticsAllowed = hasConsent('analytics');
+  const marketingAllowed = hasConsent('marketing');
   const eventId = buildMarketingEventId(eventName, payload);
   const telemetryMeta = { ...(payload || {}), eventId };
 
   // Record internal PostgreSQL TrafficEvent metrics cleanly even without external pixels
-  if (eventName === 'ViewContent') {
+  if (analyticsAllowed && eventName === 'ViewContent') {
     sendInternalTelemetry({ eventType: 'PRODUCT_VIEW', pagePath: window.location.pathname, metadata: telemetryMeta });
-  } else if (eventName === 'AddToCart') {
+  } else if (analyticsAllowed && eventName === 'AddToCart') {
     sendInternalTelemetry({ eventType: 'ADD_TO_CART', pagePath: window.location.pathname, metadata: telemetryMeta });
-  } else if (eventName === 'InitiateCheckout') {
+  } else if (analyticsAllowed && eventName === 'InitiateCheckout') {
     sendInternalTelemetry({ eventType: 'BEGIN_CHECKOUT', pagePath: window.location.pathname, metadata: telemetryMeta });
-  } else if (eventName === 'Purchase') {
+  } else if (analyticsAllowed && eventName === 'Purchase') {
     sendInternalTelemetry({ eventType: 'PURCHASE', pagePath: window.location.pathname, metadata: telemetryMeta });
   }
 
   const cfg = window.__royalPixelsConfig;
   if (!cfg) return;
+  if (!analyticsAllowed && !marketingAllowed) return;
 
   if (eventName === 'AddToCart' && cfg.trackAddToCart === false) return;
   if (eventName === 'Purchase' && cfg.trackPurchase === false) return;
@@ -261,7 +309,7 @@ export function trackMarketingEvent(
 
   try {
     // 1. Meta / Facebook Pixel (with eventID for CAPI deduplication)
-    if (cfg.metaPixelEnabled && cfg.metaPixelId && typeof window.fbq === 'function') {
+    if (marketingAllowed && cfg.metaPixelEnabled && cfg.metaPixelId && typeof window.fbq === 'function') {
       if (eventName === 'PageView') {
         window.fbq('track', 'PageView', {}, { eventID: eventId });
       } else {
@@ -279,7 +327,7 @@ export function trackMarketingEvent(
     }
 
     // 2. TikTok Pixel
-    if (cfg.tiktokPixelEnabled && cfg.tiktokPixelId && window.ttq && typeof window.ttq.track === 'function') {
+    if (marketingAllowed && cfg.tiktokPixelEnabled && cfg.tiktokPixelId && window.ttq && typeof window.ttq.track === 'function') {
       const ttMap: Record<string, string> = {
         ViewContent: 'ViewContent',
         AddToCart: 'AddToCart',
@@ -299,7 +347,7 @@ export function trackMarketingEvent(
     }
 
     // 3. Google Analytics 4 (gtag)
-    if (cfg.ga4Enabled && cfg.ga4MeasurementId && typeof window.gtag === 'function') {
+    if (analyticsAllowed && cfg.ga4Enabled && cfg.ga4MeasurementId && typeof window.gtag === 'function') {
       const gaMap: Record<string, string> = {
         PageView: 'page_view',
         ViewContent: 'view_item',
@@ -319,7 +367,7 @@ export function trackMarketingEvent(
     }
 
     // 4. Snapchat Pixel
-    if (cfg.snapPixelEnabled && cfg.snapPixelId && typeof window.snaptr === 'function') {
+    if (marketingAllowed && cfg.snapPixelEnabled && cfg.snapPixelId && typeof window.snaptr === 'function') {
       const snapMap: Record<string, string> = {
         PageView: 'PAGE_VIEW',
         ViewContent: 'VIEW_CONTENT',
@@ -353,6 +401,17 @@ export function MarketingPixelsTracker({
   }));
   const initializedRef = useRef<string>('');
   const lastPixelPageRef = useRef<string>('');
+  const [consentRevision, setConsentRevision] = useState(0);
+
+  useEffect(() => {
+    const handler = () => {
+      synchronizePixelConsent();
+      setConsentRevision((revision) => revision + 1);
+    };
+    window.addEventListener('royal-consent-updated', handler);
+    handler();
+    return () => window.removeEventListener('royal-consent-updated', handler);
+  }, []);
 
   useEffect(() => {
     if (initialConfig && typeof window !== 'undefined') {
@@ -396,7 +455,13 @@ export function MarketingPixelsTracker({
     if (cfg.seoKeywords) upsertMetaTag('keywords', cfg.seoKeywords);
     upsertMetaTag('robots', cfg.robotsIndex === false ? 'noindex, nofollow' : 'index, follow');
 
-    if (pathname && !pathname.startsWith('/dashboard') && !pathname.startsWith('/account')) {
+    const isProductDetailRoute = /^\/articles\/[^/]+\/?$/.test(pathname || '');
+    if (
+      pathname &&
+      !pathname.startsWith('/dashboard') &&
+      !pathname.startsWith('/account') &&
+      !isProductDetailRoute
+    ) {
       if (cfg.seoTitle?.trim()) {
         document.title = cfg.seoTitle.trim();
       }
@@ -417,6 +482,8 @@ export function MarketingPixelsTracker({
     }
 
     const sig = JSON.stringify({
+      analyticsConsent: hasConsent('analytics'),
+      marketingConsent: hasConsent('marketing'),
       m: cfg.metaPixelEnabled ? cfg.metaPixelId : '',
       t: cfg.tiktokPixelEnabled ? cfg.tiktokPixelId : '',
       g: cfg.ga4Enabled ? cfg.ga4MeasurementId : '',
@@ -427,23 +494,25 @@ export function MarketingPixelsTracker({
     if (initializedRef.current === sig) return;
     initializedRef.current = sig;
     ensureMarketingPixelsInitialized(cfg);
-  }, [cfg, pathname]);
+  }, [cfg, pathname, consentRevision]);
 
   // Fire external pixel PageView once per (route + loaded pixel config) so initial hydration never drops PageView
   useEffect(() => {
     if (!pathname || pathname.startsWith('/dashboard') || pathname.startsWith('/account')) return;
+    const analyticsAllowed = hasConsent('analytics');
+    const marketingAllowed = hasConsent('marketing');
     const activeSig = [
-      cfg.metaPixelEnabled ? cfg.metaPixelId : '',
-      cfg.tiktokPixelEnabled ? cfg.tiktokPixelId : '',
-      cfg.ga4Enabled ? cfg.ga4MeasurementId : '',
-      cfg.snapPixelEnabled ? cfg.snapPixelId : '',
+      marketingAllowed && cfg.metaPixelEnabled ? cfg.metaPixelId : '',
+      marketingAllowed && cfg.tiktokPixelEnabled ? cfg.tiktokPixelId : '',
+      analyticsAllowed && cfg.ga4Enabled ? cfg.ga4MeasurementId : '',
+      marketingAllowed && cfg.snapPixelEnabled ? cfg.snapPixelId : '',
     ].join('|');
     if (!activeSig.replace(/\|/g, '')) return;
     const key = `${pathname}?${searchParams?.toString() || ''}#${activeSig}`;
     if (lastPixelPageRef.current === key) return;
     lastPixelPageRef.current = key;
     trackMarketingEvent('PageView', { page_path: pathname });
-  }, [pathname, searchParams, cfg]);
+  }, [pathname, searchParams, cfg, consentRevision]);
 
   // Record first-party PostgreSQL TrafficEvent + duration cleanly on route navigation
   useEffect(() => {
@@ -463,10 +532,10 @@ export function MarketingPixelsTracker({
         });
       }
     };
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, consentRevision]);
 
   const safeMetaPixelId = cfg.metaPixelEnabled ? cfg.metaPixelId.trim() : '';
-  if (safeMetaPixelId && /^\d+$/.test(safeMetaPixelId)) {
+  if (hasConsent('marketing') && safeMetaPixelId && /^\d+$/.test(safeMetaPixelId)) {
     return (
       <noscript>
         <img

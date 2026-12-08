@@ -169,6 +169,8 @@ interface VariantFormItem {
   color?: string;
   colorHex?: string;
   power?: string;
+  imageUrl?: string;
+  stockQuantity?: number;
   priceAdjustment?: number;
   sellingPrice?: number;
   purchasePrice?: number;
@@ -602,6 +604,8 @@ export default function DashboardArticlesPage() {
         color: v.attributesJson?.color || v.attributesJson?.couleur || '',
         colorHex: v.attributesJson?.colorHex || '',
         power: v.attributesJson?.power || v.attributesJson?.configuration || '',
+        imageUrl: v.imageUrl || '',
+        stockQuantity: Number(v.stockQuantity ?? 0),
         priceAdjustment: Number(v.priceAdjustment ?? v.attributesJson?.priceAdjustment ?? 0) || 0,
       })),
       newVariant: {
@@ -874,6 +878,7 @@ export default function DashboardArticlesPage() {
                 ...(isExistingDbId ? { id: v.id } : {}),
                 sku: v.sku,
                 name: v.name,
+                ...(v.imageUrl?.trim() ? { imageUrl: v.imageUrl.trim() } : {}),
                 priceAdjustment: cleanAdj,
                 attributesJson: {
                   ...(v.size ? { size: v.size } : {}),
@@ -2983,6 +2988,14 @@ export default function DashboardArticlesPage() {
                                   }
                                 />
                               </div>
+                              <Input
+                                label="Image URL de la variante (Optionnel)"
+                                placeholder="https://... ou /uploads/..."
+                                value={editingVariantDraft.imageUrl || ''}
+                                onChange={(e) =>
+                                  setEditingVariantDraft({ ...editingVariantDraft, imageUrl: e.target.value })
+                                }
+                              />
                             </div>
                           );
                         }
@@ -3015,6 +3028,17 @@ export default function DashboardArticlesPage() {
                             </div>
 
                             <div className="flex items-center gap-2.5 shrink-0">
+                              {typeof v.stockQuantity === 'number' && (
+                                <span
+                                  className={`font-mono font-bold px-2 py-1 rounded-lg border text-[11px] ${
+                                    v.stockQuantity > 0
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {v.stockQuantity} en stock
+                                </span>
+                              )}
                               <span
                                 className={`font-mono font-bold px-2.5 py-1 rounded-lg border text-[11px] ${
                                   adjVal !== 0

@@ -97,6 +97,7 @@ export default function PublicTicketPage() {
       : `https://royalelectro.tn/ticket/${encodeURIComponent(reference)}${tokenParam ? `?token=${encodeURIComponent(tokenParam)}` : ''}`;
 
   const guestData = (ticket?.guestData || {}) as Record<string, any>;
+  const ticketCfg = (config.views as any)?.ticket || {};
   const companyLabel = (config.identity as any)?.companyName || config.identity.appName || 'ROYAL LUXURY LIVING SARL';
   const showroomName = guestData.showroomName || ticket?.pickupShowroom?.name || companyLabel;
   const items: any[] = Array.isArray(ticket?.items) ? ticket.items : [];
@@ -275,7 +276,7 @@ export default function PublicTicketPage() {
               <div className="space-y-1 text-[11px] text-slate-600">
                 <div className="font-bold text-[var(--royal-ink,#1D232E)] flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-[var(--royal-primary,#C59B27)]" />
-                  <span>Ticket Certifié & Garantie Officielle</span>
+                  <span>{ticketCfg.badgeText || 'Ticket Certifié & Garantie Officielle'}</span>
                 </div>
                 <div className="text-[10px] text-slate-500">
                   SAV & Assistance : {config.identity.phone}
@@ -285,6 +286,7 @@ export default function PublicTicketPage() {
             </div>
 
             {/* QR Ticket Loyalty & Review CTA (No Print) */}
+            {ticketCfg.showLoyaltyCta !== false && (
             <div className="no-print p-5 bg-gradient-to-br from-[#FBF6E8] to-white border-t border-[var(--royal-border,#E6E1D6)] space-y-3">
               <div className="flex items-start gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[var(--royal-primary,#C59B27)] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -296,11 +298,12 @@ export default function PublicTicketPage() {
                     <Sparkles className="w-3.5 h-3.5 text-[var(--royal-primary,#C59B27)]" />
                   </div>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    Partagez votre avis sur vos articles et débloquez vos privilèges en ligne.
+                    {ticketCfg.subtitle || 'Partagez votre avis sur vos articles et débloquez vos privilèges en ligne.'}
                   </p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {ticketCfg.showReviewCta !== false && (
                 <Link
                   href="/account/loyalty"
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--royal-primary,#C59B27)] hover:bg-[var(--royal-primary-hover,#A67C1E)] text-white text-xs font-bold transition shadow-xs"
@@ -308,6 +311,7 @@ export default function PublicTicketPage() {
                   <Star className="w-3.5 h-3.5" />
                   <span>Mes Points & Avis</span>
                 </Link>
+                )}
                 <Link
                   href="/articles"
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-[var(--royal-border,#E6E1D6)] hover:border-[var(--royal-primary,#C59B27)] text-[var(--royal-ink,#1D232E)] text-xs font-bold transition"
@@ -316,6 +320,7 @@ export default function PublicTicketPage() {
                 </Link>
               </div>
             </div>
+            )}
           </div>
         )}
       </div>

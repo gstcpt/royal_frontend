@@ -30,6 +30,7 @@ import { cn, formatTndCurrency } from '@/lib/utils';
 import { useSystemDocumentConfig } from '@/hooks/useSystemDocumentConfig';
 import { DocumentPrintHeader, DocumentPrintFooter } from '@/components/dashboard/DocumentPrintLayout';
 import { useRouteVisibility } from '@/providers/DashboardVisibilityProvider';
+import { useAuthStore } from '@/stores/auth.store';
 
 export interface DeliveryItem {
   id: string;
@@ -65,6 +66,8 @@ export default function DeliveriesPage() {
   >([]);
   const sysDoc = useSystemDocumentConfig();
   const { isRouteVisible } = useRouteVisibility();
+  const { hasRole } = useAuthStore();
+  const isRoot = hasRole('ROOT');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -159,7 +162,18 @@ export default function DeliveriesPage() {
       const mergedList = Array.from(mergedByTrack.values());
       setDeliveries(mergedList);
       const cwList = cwRes?.value || cwRes?.data?.value || [];
-      setCarrierWebhooks(Array.isArray(cwList) ? cwList : []);
+      setCarrierWebhooks(
+        Array.isArray(cwList)
+          ? cwList.map((carrier: any) => ({
+              ...carrier,
+              statusMappingJson: JSON.stringify(
+                carrier.payloadMapping?.statusMapping || {},
+                null,
+                2,
+              ),
+            }))
+          : [],
+      );
       const clList = clRes?.value || clRes?.data?.value || [];
       setCarrierLogs(Array.isArray(clList) ? clList : []);
       if (mergedList.length > 0) {
@@ -200,17 +214,61 @@ export default function DeliveriesPage() {
   const saveCarrierWebhooks = async (nextList: any[]) => {
     setSaving(true);
     try {
+      const persistedList = nextList.map((carrier) => {
+        let statusMapping: unknown;
+        try {
+          statusMapping = JSON.parse(carrier.statusMappingJson || '{}');
+        } catch {
+          throw new Error(`Le mapping des statuts de ${carrier.name} doit être un JSON valide.`);
+        }
+        if (!statusMapping || typeof statusMapping !== 'object' || Array.isArray(statusMapping)) {
+          throw new Error(`Le mapping des statuts de ${carrier.name} doit être un objet JSON.`);
+        }
+        const { statusMappingJson, ...persistedCarrier } = carrier;
+        return {
+          ...persistedCarrier,
+          payloadMapping: {
+            ...persistedCarrier.payloadMapping,
+            statusMapping,
+          },
+        };
+      });
       await fetchApi('/storefront-cms/sys-config/carrierWebhooks', {
         method: 'PUT',
-        body: JSON.stringify({ value: nextList }),
+        body: JSON.stringify({ value: persistedList }),
       });
-      setCarrierWebhooks(nextList);
+      setCarrierWebhooks(persistedList.map((carrier) => ({
+        ...carrier,
+        statusMappingJson: JSON.stringify(carrier.payloadMapping.statusMapping, null, 2),
+      })));
       setFeedbackMessage({ text: 'Webhooks transporteurs tunisiens enregistrés.', type: 'success' });
     } catch (err: any) {
       setFeedbackMessage({ text: err?.message || 'Erreur sauvegarde webhooks.', type: 'error' });
     } finally {
       setSaving(false);
     }
+  };
+
+  const updateCarrierWebhook = (id: string, updates: Record<string, unknown>) => {
+    setCarrierWebhooks((prev) =>
+      prev.map((carrier) => (carrier.id === id ? { ...carrier, ...updates } : carrier)),
+    );
+  };
+
+  const updateCarrierPayloadMapping = (
+    id: string,
+    updates: Record<string, unknown>,
+  ) => {
+    setCarrierWebhooks((prev) =>
+      prev.map((carrier) =>
+        carrier.id === id
+          ? {
+              ...carrier,
+              payloadMapping: { ...carrier.payloadMapping, ...updates },
+            }
+          : carrier,
+      ),
+    );
   };
 
   const handleSimulateWebhook = async () => {
@@ -651,14 +709,16 @@ export default function DeliveriesPage() {
               <span>Sociétés &amp; Tarifs ({deliveryCompanies.length})</span>
             </Link>
           )}
-          <Button
-            variant="outline"
-            onClick={() => setIsWebhooksOpen(true)}
-            className="text-xs px-3.5 py-2.5 flex items-center gap-2"
-          >
-            <Webhook className="w-4 h-4 text-[#C59B27]" />
-            <span>Webhooks Transporteurs ({carrierWebhooks.filter((c) => c.isActive).length})</span>
-          </Button>
+          {isRoot && (
+            <Button
+              variant="outline"
+              onClick={() => setIsWebhooksOpen(true)}
+              className="text-xs px-3.5 py-2.5 flex items-center gap-2"
+            >
+              <Webhook className="w-4 h-4 text-[#C59B27]" />
+              <span>Webhooks Transporteurs ({carrierWebhooks.filter((c) => c.isActive).length})</span>
+            </Button>
+          )}
           <Button
             variant="gold"
             onClick={() => setIsCreateOpen(true)}
@@ -1093,7 +1153,7 @@ export default function DeliveriesPage() {
       )}
 
       {/* Tunisian Carrier Webhooks Modal */}
-      <Modal
+      {isRoot && <Modal
         isOpen={isWebhooksOpen}
         onClose={() => setIsWebhooksOpen(false)}
         size="4xl"
@@ -1112,6 +1172,9 @@ export default function DeliveriesPage() {
         }
       >
         <div className="p-6 space-y-5 text-xs">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            Les callbacks restent bloqués tant que le secret HMAC, l’horodatage, la fenêtre anti-rejeu et le mapping des statuts ne correspondent pas au contrat officiel du transporteur.
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {carrierWebhooks.map((cw) => {
               const endpointUrl =
@@ -1125,11 +1188,8 @@ export default function DeliveriesPage() {
                     <input
                       type="checkbox"
                       checked={Boolean(cw.isActive)}
-                      onChange={(e) =>
-                        setCarrierWebhooks((prev) =>
-                          prev.map((x) => (x.id === cw.id ? { ...x, isActive: e.target.checked } : x)),
-                        )
-                      }
+                      onChange={(e) => updateCarrierWebhook(cw.id, { isActive: e.target.checked })}
+                      aria-label={`Activer les callbacks ${cw.name}`}
                       className="accent-[#C59B27] h-4 w-4 cursor-pointer"
                     />
                   </div>
@@ -1154,19 +1214,132 @@ export default function DeliveriesPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">
-                      Header x-webhook-secret
+                      Secret HMAC privé
                     </label>
                     <input
-                      type="text"
+                      type="password"
                       value={cw.webhookSecret || ''}
-                      onChange={(e) =>
-                        setCarrierWebhooks((prev) =>
-                          prev.map((x) => (x.id === cw.id ? { ...x, webhookSecret: e.target.value } : x)),
-                        )
-                      }
+                      autoComplete="new-password"
+                      onChange={(e) => updateCarrierWebhook(cw.id, { webhookSecret: e.target.value })}
+                      placeholder="Secret fourni par le transporteur"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white font-mono text-[11px]"
                     />
                   </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">
+                      En-tête de signature / préfixe
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={cw.signatureHeader || ''}
+                        onChange={(e) => updateCarrierWebhook(cw.id, { signatureHeader: e.target.value })}
+                        placeholder="x-event-signature"
+                        className="min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white font-mono text-[10px]"
+                      />
+                      <input
+                        type="text"
+                        value={cw.signaturePrefix || ''}
+                        onChange={(e) => updateCarrierWebhook(cw.id, { signaturePrefix: e.target.value })}
+                        placeholder="sha256="
+                        className="min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white font-mono text-[10px]"
+                      />
+                    </div>
+                  </div>
+                  <details className="rounded-lg border border-[#E6E1D6] bg-white p-2.5">
+                    <summary className="font-bold text-slate-700 cursor-pointer">Contrat HMAC &amp; mapping du callback</summary>
+                    <div className="mt-3 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="text-[10px] font-semibold text-slate-600">
+                          Algorithme
+                          <select
+                            value={cw.signatureAlgorithm || 'sha256'}
+                            onChange={(e) => updateCarrierWebhook(cw.id, { signatureAlgorithm: e.target.value })}
+                            className="mt-1 w-full rounded-lg border border-[#E6E1D6] px-2 py-1.5 bg-white"
+                          >
+                            <option value="sha256">HMAC-SHA256</option>
+                            <option value="sha512">HMAC-SHA512</option>
+                          </select>
+                        </label>
+                        <label className="text-[10px] font-semibold text-slate-600">
+                          Encodage
+                          <select
+                            value={cw.signatureEncoding || 'hex'}
+                            onChange={(e) => updateCarrierWebhook(cw.id, { signatureEncoding: e.target.value })}
+                            className="mt-1 w-full rounded-lg border border-[#E6E1D6] px-2 py-1.5 bg-white"
+                          >
+                            <option value="hex">Hexadécimal</option>
+                            <option value="base64">Base64</option>
+                          </select>
+                        </label>
+                        <label className="text-[10px] font-semibold text-slate-600">
+                          Format signé
+                          <select
+                            value={cw.signedPayloadFormat || 'TIMESTAMP_DOT_BODY'}
+                            onChange={(e) => updateCarrierWebhook(cw.id, { signedPayloadFormat: e.target.value })}
+                            className="mt-1 w-full rounded-lg border border-[#E6E1D6] px-2 py-1.5 bg-white"
+                          >
+                            <option value="RAW_BODY">Corps brut</option>
+                            <option value="TIMESTAMP_DOT_BODY">Horodatage + point + corps</option>
+                            <option value="TIMESTAMP_NEWLINE_BODY">Horodatage + nouvelle ligne + corps</option>
+                          </select>
+                        </label>
+                        <label className="text-[10px] font-semibold text-slate-600">
+                          Fenêtre anti-rejeu (secondes)
+                          <input
+                            type="number"
+                            min={1}
+                            max={86400}
+                            value={cw.replayWindowSeconds || 300}
+                            onChange={(e) => updateCarrierWebhook(cw.id, { replayWindowSeconds: Number(e.target.value) })}
+                            className="mt-1 w-full rounded-lg border border-[#E6E1D6] px-2 py-1.5"
+                          />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          aria-label="Nom de l’en-tête d’horodatage"
+                          value={cw.timestampHeader || ''}
+                          onChange={(e) => updateCarrierWebhook(cw.id, { timestampHeader: e.target.value })}
+                          placeholder="En-tête timestamp"
+                          className="min-w-0 rounded-lg border border-[#E6E1D6] px-2 py-1.5"
+                        />
+                        <select
+                          aria-label="Unité d’horodatage"
+                          value={cw.timestampUnit || 'SECONDS'}
+                          onChange={(e) => updateCarrierWebhook(cw.id, { timestampUnit: e.target.value })}
+                          className="min-w-0 rounded-lg border border-[#E6E1D6] px-2 py-1.5 bg-white"
+                        >
+                          <option value="SECONDS">Epoch secondes</option>
+                          <option value="MILLISECONDS">Epoch millisecondes</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(['eventIdPath', 'trackingNumberPath', 'orderReferencePath', 'statusPath', 'notePath', 'codCollectedPath'] as const).map((field) => (
+                          <input
+                            key={field}
+                            type="text"
+                            aria-label={`Chemin payload ${field}`}
+                            value={cw.payloadMapping?.[field] || ''}
+                            onChange={(e) => updateCarrierPayloadMapping(cw.id, { [field]: e.target.value })}
+                            placeholder={field}
+                            className="min-w-0 rounded-lg border border-[#E6E1D6] px-2 py-1.5 font-mono"
+                          />
+                        ))}
+                      </div>
+                      <label className="block text-[10px] font-semibold text-slate-600">
+                        Mapping JSON : statut du fournisseur → statut Royal
+                        <textarea
+                          rows={5}
+                          value={cw.statusMappingJson || '{}'}
+                          onChange={(e) => updateCarrierWebhook(cw.id, { statusMappingJson: e.target.value })}
+                          spellCheck={false}
+                          className="mt-1 w-full rounded-lg border border-[#E6E1D6] px-2.5 py-2 font-mono text-[10px]"
+                        />
+                      </label>
+                    </div>
+                  </details>
                 </div>
               );
             })}
@@ -1255,7 +1428,7 @@ export default function DeliveriesPage() {
             </div>
           )}
         </div>
-      </Modal>
+      </Modal>}
       <DeleteConfirmModal
         isOpen={bulkDeleteDeliveryIds.length > 0}
         onClose={() => setBulkDeleteDeliveryIds([])}

@@ -59,8 +59,6 @@ export default function CheckoutPage() {
   // Cart state
   const [items, setItems] = useState<CartItem[]>([]);
   const [loadingCart, setLoadingCart] = useState(true);
-  const [shippingThreshold, setShippingThreshold] = useState<number>(150.0);
-  const [standardShippingFee, setStandardShippingFee] = useState<number>(7.0);
   const [vatRate, setVatRate] = useState<number>(19);
 
   // Form states
@@ -78,7 +76,6 @@ export default function CheckoutPage() {
     postalCode: '',
     country: 'TN',
     // Preferences
-    deliveryMethod: 'STANDARD_HOME',
     paymentMethod: 'CASH_ON_DELIVERY',
     couponCode: '',
     notes: '',
@@ -110,7 +107,13 @@ export default function CheckoutPage() {
     codEnabled: boolean;
     bankTransferEnabled: boolean;
     bankRib?: string;
-    flouci?: { enabled: boolean; isPubliclyVisible: boolean; label: string; description: string };
+    flouci?: {
+      enabled: boolean;
+      isPubliclyVisible: boolean;
+      label: string;
+      description: string;
+      returnPaymentIdQueryParam?: string;
+    };
     clictopay?: { enabled: boolean; isPubliclyVisible: boolean; label: string; description: string };
   }>({ codEnabled: true, bankTransferEnabled: false });
 
@@ -209,8 +212,6 @@ export default function CheckoutPage() {
         if (cfgRes?.ok) {
           const cfgJson = await cfgRes.json();
           const cfg = cfgJson?.data || cfgJson;
-          if (cfg?.freeShippingThreshold !== undefined) setShippingThreshold(Number(cfg.freeShippingThreshold));
-          if (cfg?.standardShippingFee !== undefined) setStandardShippingFee(Number(cfg.standardShippingFee));
           if (cfg?.vatStandard !== undefined) setVatRate(Number(cfg.vatStandard));
         }
         if (gwRes?.ok) {
@@ -283,13 +284,15 @@ export default function CheckoutPage() {
         const qData = quoteRes?.data || quoteRes;
         const quotes = Array.isArray(qData?.quotes) ? qData.quotes : [];
         setDeliveryQuotes(quotes);
-        if (quotes.length > 0) {
-          setSelectedDeliveryCompanyId((prev) => {
-            if (prev && quotes.some((q: any) => q.companyId === prev && q.available)) return prev;
-            const firstAvail = quotes.find((q: any) => q.available) || quotes[0];
-            return firstAvail?.companyId || '';
-          });
-        }
+        setSelectedDeliveryCompanyId((prev) => {
+          const availableQuotes = quotes.filter(
+            (quote: any) => quote.available && quote.feeTnd !== null,
+          );
+          if (prev && availableQuotes.some((quote: any) => quote.companyId === prev)) {
+            return prev;
+          }
+          return availableQuotes[0]?.companyId || '';
+        });
 
         const sData = showRes?.data || showRes;
         const showList = Array.isArray(sData?.showrooms) ? sData.showrooms : [];
@@ -366,7 +369,7 @@ export default function CheckoutPage() {
       setSubmitError(t('checkout.err_empty_cart'));
       return;
     }
-    if (fulfillmentType === 'DELIVERY' && selectedQuote && !selectedQuote.available) {
+    if (fulfillmentType === 'DELIVERY' && (!selectedQuote || !selectedQuote.available)) {
       setSubmitError(t('checkout.err_carrier_unavailable'));
       return;
     }
@@ -416,7 +419,7 @@ export default function CheckoutPage() {
         deliveryMethod:
           fulfillmentType === 'SHOWROOM_PICKUP'
             ? `SHOWROOM_PICKUP:${selectedShowroom?.code || ''}`
-            : selectedQuote?.code || formData.deliveryMethod,
+            : selectedQuote?.code,
         couponCode: appliedCoupon?.code || undefined,
         notes: [
           formData.notes,
@@ -424,6 +427,7 @@ export default function CheckoutPage() {
         ]
           .filter(Boolean)
           .join(' ') || undefined,
+        marketingConsent: window.__royalConsent?.categories?.marketing === true,
       };
 
       const res = await fetch('/api/v1/orders', {
@@ -443,13 +447,16 @@ export default function CheckoutPage() {
           }
         }
         const orderTotal = items.reduce((sum, it) => sum + it.lineTotal, 0);
-        trackMarketingEvent('Purchase', {
-          value: Number(data.data?.totalAmount ?? finalTotal ?? orderTotal),
-          transaction_id: data.data.reference,
-          content_ids: items.map((it) => it.productId || it.variantId),
-        });
+        if (selectedGatewayCode !== 'FLOUCI' && selectedGatewayCode !== 'CLICTOPAY') {
+          trackMarketingEvent('Purchase', {
+            value: Number(data.data?.totalAmount ?? finalTotal ?? orderTotal),
+            transaction_id: data.data.reference,
+            content_ids: items.map((it) => it.productId || it.variantId),
+          });
+        }
         await useCartStore.getState().clearCart();
 
+        let flouciInitFailed = false;
         if (selectedGatewayCode === 'FLOUCI') {
           try {
             const initRes = await fetch('/api/v1/storefront-cms/payments/flouci/init', {
@@ -457,20 +464,36 @@ export default function CheckoutPage() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 orderReference: data.data.reference,
+                orderToken: proofToken,
                 amountTnd: finalTotal,
               }),
             });
             const initJson = await initRes.json();
             const paymentUrl = initJson?.data?.paymentUrl || initJson?.paymentUrl;
             if (initRes.ok && paymentUrl) {
+              const paymentId = initJson?.data?.paymentId || initJson?.paymentId;
+              if (paymentId) {
+                try {
+                  sessionStorage.setItem(
+                    `royal_flouci_payment_${data.data.reference}`,
+                    String(paymentId),
+                  );
+                } catch {
+                  // Confirmation can still use the provider return query parameter.
+                }
+              }
               window.location.href = paymentUrl;
               return;
             }
+            flouciInitFailed = true;
           } catch {
-            // Fallback cleanly to confirmation page if Flouci portal unreachable
+            flouciInitFailed = true;
           }
         }
-        const confirmQuery = proofToken ? `?token=${encodeURIComponent(proofToken)}` : '';
+        const confirmParams = new URLSearchParams();
+        if (proofToken) confirmParams.set('token', proofToken);
+        if (flouciInitFailed) confirmParams.set('payment_init', 'failed');
+        const confirmQuery = confirmParams.size > 0 ? `?${confirmParams.toString()}` : '';
         router.push(`/order-confirmation/${data.data.reference}${confirmQuery}`);
       } else {
         setSubmitError(data.message || 'Échec de la validation de commande. Veuillez vérifier vos données.');
@@ -489,12 +512,12 @@ export default function CheckoutPage() {
   const shippingCost =
     subtotal === 0 || fulfillmentType === 'SHOWROOM_PICKUP' || isFreeShippingCoupon
       ? 0
-      : selectedQuote && selectedQuote.available
+      : selectedQuote?.available
         ? Number(selectedQuote.feeTnd)
-        : subtotalAfterDiscount >= shippingThreshold
-          ? 0
-          : standardShippingFee;
-  const taxAmount = Number((subtotalAfterDiscount * (vatRate / 100)).toFixed(3));
+        : 0;
+  const taxAmount = Number(
+    (subtotalAfterDiscount * (vatRate / (100 + vatRate))).toFixed(3),
+  );
   const finalTotal = Number((subtotalAfterDiscount + shippingCost).toFixed(3));
   const stateOptions =
     geoCountries.find((c) => c.code === (formData.country || 'TN'))?.states?.map((s) => s.name) ||
@@ -792,25 +815,7 @@ export default function CheckoutPage() {
 
               {fulfillmentType === 'DELIVERY' ? (
                 <div className="space-y-3">
-                  {deliveryQuotes.length === 0 ? (
-                    <label className="p-5 rounded-2xl border border-[#D4AF37] bg-[#FBF9F5] cursor-pointer transition flex flex-col justify-between">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <Truck className="w-5 h-5 text-[#0C1A14]" />
-                            <span className="font-semibold text-sm text-[#0C1A14]">{t('checkout.standard_delivery')}</span>
-                          </div>
-                          <p className="text-xs text-[#0C1A14]/60 mt-1">{t('checkout.standard_delivery_sub')}</p>
-                        </div>
-                        <span className="text-xs font-bold text-[#0C1A14]">
-                          {subtotalAfterDiscount >= shippingThreshold
-                            ? t('cart.free')
-                            : `${standardShippingFee.toFixed(3)} ${t('common.currency')}`}
-                        </span>
-                      </div>
-                    </label>
-                  ) : (
-                    deliveryQuotes.map((q) => {
+                  {deliveryQuotes.map((q) => {
                       const isSelected = selectedDeliveryCompanyId === q.companyId;
                       return (
                         <label
@@ -883,7 +888,14 @@ export default function CheckoutPage() {
                           </div>
                         </label>
                       );
-                    })
+                    })}
+                  {!loadingDeliveryOptions && deliveryQuotes.length === 0 && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                      {t('checkout.no_active_delivery_company')}
+                    </p>
+                  )}
+                  {loadingDeliveryOptions && deliveryQuotes.length === 0 && (
+                    <p className="text-xs text-neutral-500">{t('checkout.calculating_delivery')}</p>
                   )}
                 </div>
               ) : (
@@ -1115,7 +1127,18 @@ export default function CheckoutPage() {
                         </div>
                         <div className="min-w-0">
                           <div className="font-medium text-[#0C1A14] line-clamp-1">{it.productName}</div>
-                          <div className="text-[11px] text-[#0C1A14]/50 font-mono">{t('common.qty')} : {it.quantity}</div>
+                          {it.variantName && (
+                            <div className="text-[11px] text-[#0C1A14]/70 font-semibold flex items-center gap-1.5">
+                              {(it as any).attributesJson?.colorHex && (
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                                  style={{ backgroundColor: (it as any).attributesJson.colorHex }}
+                                />
+                              )}
+                              <span className="truncate">{it.variantName}</span>
+                            </div>
+                          )}
+                          <div className="text-[11px] text-[#0C1A14]/50 font-mono">{t('common.qty')} : {it.quantity} • {it.sku}</div>
                         </div>
                       </div>
                       <div className="font-semibold text-[#0C1A14] shrink-0">
@@ -1189,7 +1212,11 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex justify-between">
                   <span>{t('cart.shipping')}</span>
-                  {shippingCost === 0 ? (
+                  {fulfillmentType === 'DELIVERY' && !selectedQuote ? (
+                    <span className="font-semibold text-[#0C1A14]">
+                      {loadingDeliveryOptions ? t('checkout.calculating_delivery') : '—'}
+                    </span>
+                  ) : shippingCost === 0 ? (
                     <span className="text-emerald-700 font-semibold uppercase">{t('cart.free')}</span>
                   ) : (
                     <span className="font-semibold text-[#0C1A14]">{shippingCost.toFixed(3)} {t('common.currency')}</span>

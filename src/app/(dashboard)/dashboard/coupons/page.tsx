@@ -79,7 +79,7 @@ export default function DashboardCouponsPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [freeShippingThreshold, setFreeShippingThreshold] =
     useState<string>("150");
-  const [standardShippingFee, setStandardShippingFee] = useState<string>("7");
+  const [standardShippingFee, setStandardShippingFee] = useState<string>("8");
   const [savingShipping, setSavingShipping] = useState(false);
   const [articleSearchQuery, setArticleSearchQuery] = useState("");
   const [minQuantityArticle, setMinQuantityArticle] = useState(2);

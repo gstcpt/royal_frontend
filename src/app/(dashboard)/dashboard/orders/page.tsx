@@ -23,6 +23,7 @@ import { Toast } from '@/components/ui/toast';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Select } from '@/components/ui/select';
 import { fetchApi, fetchAllPaginated } from '@/lib/api';
+import { useUxConfig } from '@/lib/ux-config';
 import { cn, formatTndCurrency } from '@/lib/utils';
 import { EmailTemplateComposer, EmailComposerLocale } from '@/components/dashboard/EmailTemplateComposer';
 import { useAuthStore } from '@/stores/auth.store';
@@ -143,6 +144,34 @@ export default function DashboardOrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
+  const ux = useUxConfig();
+
+  const NEXT_STATUS_STEP: Record<string, { next: string; label: string }> = {
+    PENDING: { next: 'CONFIRMED', label: 'Confirmer (1-clic)' },
+    CONFIRMED: { next: 'PROCESSING', label: 'Préparer (1-clic)' },
+    PROCESSING: { next: 'SHIPPED', label: 'Expédier (1-clic)' },
+    SHIPPED: { next: 'DELIVERED', label: 'Marquer Livrée (1-clic)' },
+  };
+
+  const handleQuickProgressOrder = async (row: OrderMasterItem) => {
+    const step = NEXT_STATUS_STEP[row.status];
+    if (!step) return;
+    setIsUpdatingStatus(true);
+    try {
+      await fetchApi(`/orders/${row.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: step.next }),
+      });
+      setFeedbackType('success');
+      setFeedbackMessage(`Commande ${row.reference} passée à ${step.next}`);
+      await loadOrders();
+    } catch (err: any) {
+      setFeedbackType('error');
+      setFeedbackMessage(err?.message || 'Erreur lors de la progression.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
   const [selectedOrder, setSelectedOrder] = useState<OrderMasterItem | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [bulkDeleteOrderIds, setBulkDeleteOrderIds] = useState<string[]>([]);
@@ -547,25 +576,39 @@ export default function DashboardOrdersPage() {
       key: 'actions',
       header: 'Actions',
       className: 'text-right no-print',
-      render: (row) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <button
-            type="button"
-            onClick={() => openOrderModal(row)}
-            className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition shadow-2xs cursor-pointer"
-            title="Consulter et gérer la commande"
-          >
-            <Eye className="w-3.5 h-3.5" />
-          </button>
-          <Link
-            href={`/dashboard/orders/${row.id}`}
-            className="p-1.5 rounded-lg text-neutral-700 bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 transition shadow-2xs"
-            title="Ouvrir le dossier complet"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      ),
+      render: (row) => {
+        const nextStep = NEXT_STATUS_STEP[row.status];
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            {ux.ordersQuickProgression.enabled && nextStep && (
+              <button
+                type="button"
+                disabled={isUpdatingStatus}
+                onClick={() => handleQuickProgressOrder(row)}
+                className="p-1.5 rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition shadow-2xs cursor-pointer disabled:opacity-50"
+                title={nextStep.label}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openOrderModal(row)}
+              className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition shadow-2xs cursor-pointer"
+              title="Consulter et gérer la commande"
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+            <Link
+              href={`/dashboard/orders/${row.id}`}
+              className="p-1.5 rounded-lg text-neutral-700 bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 transition shadow-2xs"
+              title="Ouvrir le dossier complet / Imprimer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        );
+      },
     },
   ];
 

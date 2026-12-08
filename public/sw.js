@@ -1,5 +1,6 @@
-const CACHE_NAME = 'royal-erp-pos-v1';
+const CACHE_NAME = 'royal-erp-pos-v2';
 const PRECACHE_URLS = ['/dashboard/pos', '/manifest.webmanifest', '/icon.png'];
+const IS_LOCALHOST = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -41,8 +42,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static Next.js chunks & icons: Cache-First with network refresh
+  // Static Next.js chunks & icons: Network-First on localhost (prevents stale chunk crashes), Cache-First in prod
   if (url.pathname.startsWith('/_next/static/') || url.pathname === '/icon.png') {
+    if (IS_LOCALHOST) {
+      event.respondWith(
+        fetch(req).catch(() => caches.match(req)),
+      );
+      return;
+    }
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

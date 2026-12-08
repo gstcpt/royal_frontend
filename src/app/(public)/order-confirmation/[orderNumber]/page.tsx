@@ -30,10 +30,12 @@ export default function OrderConfirmationPage() {
   const searchParams = useSearchParams();
   const orderRef = params?.orderNumber as string;
   const queryToken = searchParams?.get('token') || '';
+  const paymentInitFailed = searchParams?.get('payment_init') === 'failed';
   const { t } = useI18nStore();
 
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [paymentVerificationMessage, setPaymentVerificationMessage] = useState('');
 
   useEffect(() => {
     async function loadOrder() {
@@ -65,6 +67,86 @@ export default function OrderConfirmationPage() {
 
     loadOrder();
   }, [orderRef, queryToken]);
+
+  useEffect(() => {
+    if (!orderRef || searchParams?.get('payment') !== 'flouci') return;
+    let cancelled = false;
+    (async () => {
+      setPaymentVerificationMessage('Vérification du paiement auprès de Flouci…');
+      try {
+        let proofToken = queryToken;
+        if (!proofToken) {
+          try {
+            proofToken = sessionStorage.getItem(`royal_order_token_${orderRef}`) || '';
+          } catch {
+            proofToken = '';
+          }
+        }
+        if (!proofToken) {
+          throw new Error('Jeton de confirmation manquant.');
+        }
+
+        const gatewayResponse = await fetchApi<any>(
+          '/storefront-cms/public-payment-gateways',
+        );
+        const gateways = gatewayResponse?.data ?? gatewayResponse;
+        const configuredParam = String(
+          gateways?.flouci?.returnPaymentIdQueryParam || 'payment_id',
+        );
+        const queryParam = /^[A-Za-z0-9_-]{1,64}$/.test(configuredParam)
+          ? configuredParam
+          : 'payment_id';
+        let paymentId = searchParams.get(queryParam) || '';
+        if (!paymentId) {
+          try {
+            paymentId = sessionStorage.getItem(`royal_flouci_payment_${orderRef}`) || '';
+          } catch {
+            paymentId = '';
+          }
+        }
+        if (!paymentId) {
+          throw new Error('Identifiant de paiement Flouci absent.');
+        }
+
+        const verification = await fetchApi<any>(
+          '/storefront-cms/payments/flouci/verify',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              orderReference: orderRef,
+              orderToken: proofToken,
+              paymentId,
+            }),
+          },
+        );
+        if (cancelled) return;
+        const result = verification?.data ?? verification;
+        if (!result?.verified) {
+          setPaymentVerificationMessage(
+            'Le paiement n’est pas encore confirmé. La commande reste en attente de vérification.',
+          );
+          return;
+        }
+
+        const updatedOrder = await fetchApi<any>(
+          `/orders/${encodeURIComponent(orderRef)}?token=${encodeURIComponent(proofToken)}`,
+        );
+        if (!cancelled) {
+          setOrder(updatedOrder?.data ?? updatedOrder);
+          setPaymentVerificationMessage('Paiement confirmé par vérification serveur Flouci.');
+        }
+      } catch {
+        if (!cancelled) {
+          setPaymentVerificationMessage(
+            'Le paiement n’a pas pu être vérifié. La commande reste non payée jusqu’à confirmation serveur.',
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [orderRef, queryToken, searchParams]);
 
   if (loading) {
     return (
@@ -110,6 +192,23 @@ export default function OrderConfirmationPage() {
           </strong>
           . {t('order_confirm.status_desc')}
         </p>
+
+        {order && paymentInitFailed && (
+          <p
+            role="status"
+            className="max-w-2xl mx-auto mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            {t('order_confirm.payment_init_failed')}
+          </p>
+        )}
+        {paymentVerificationMessage && (
+          <p
+            role="status"
+            className="max-w-2xl mx-auto mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            {paymentVerificationMessage}
+          </p>
+        )}
 
         {/* Order Reference Pill */}
         <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 bg-[#FBF9F5] border border-[#EFECE6] px-5 sm:px-6 py-3 rounded-full mb-7 max-w-full">

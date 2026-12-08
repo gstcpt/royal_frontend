@@ -29,6 +29,7 @@ interface ProductMediaViewerProps {
   displayMode?: 'thumbnails-bottom' | 'thumbnails-left' | 'grid-2x2' | 'single' | 'floating-dots';
   animationMode?: 'zoom-hover' | 'fade' | 'slide' | 'none';
   objectFit?: 'cover' | 'contain';
+  preferredImageUrl?: string | null;
 }
 
 export function ProductMediaViewer({
@@ -47,6 +48,7 @@ export function ProductMediaViewer({
   displayMode = 'thumbnails-bottom',
   animationMode,
   objectFit = 'cover',
+  preferredImageUrl,
 }: ProductMediaViewerProps) {
   const { t } = useI18nStore();
   const safeImages = React.useMemo(() => {
@@ -57,34 +59,72 @@ export function ProductMediaViewer({
   const [activeIdx, setActiveIdx] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isAutoplay, setIsAutoplay] = useState(defaultAutoPlay);
+  const [isFullscreenHovered, setIsFullscreenHovered] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenZoom, setFullscreenZoom] = useState(false);
+  const [fsZoomOrigin, setFsZoomOrigin] = useState({ x: 50, y: 50 });
+  const fsContainerRef = React.useRef<HTMLDivElement | null>(null);
   const swipeStartXRef = React.useRef<number | null>(null);
   const didDragRef = React.useRef(false);
+
+  const openFullscreen = () => {
+    setIsFullscreen(true);
+    setFullscreenZoom(false);
+    setTimeout(() => {
+      try {
+        if (fsContainerRef.current && !document.fullscreenElement && fsContainerRef.current.requestFullscreen) {
+          fsContainerRef.current.requestFullscreen().catch(() => {});
+        }
+      } catch {
+        // fallback to fixed full-viewport overlay
+      }
+    }, 30);
+  };
+
+  const closeFullscreen = () => {
+    setIsFullscreen(false);
+    setFullscreenZoom(false);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     setActiveIdx(0);
   }, [safeImages.length, safeImages[0]]);
 
   useEffect(() => {
+    if (!preferredImageUrl) return;
+    const normalized = getSafeImageUrl(preferredImageUrl);
+    const matchIdx = safeImages.findIndex((img) => img === normalized);
+    if (matchIdx >= 0) {
+      setActiveIdx(matchIdx);
+    }
+  }, [preferredImageUrl, safeImages]);
+
+  useEffect(() => {
     setIsAutoplay(defaultAutoPlay);
   }, [defaultAutoPlay]);
 
-  // Autoplay every 3s whenever enabled and NOT hovered
+  // Autoplay is reserved for the fullscreen viewer.
   useEffect(() => {
-    if (safeImages.length <= 1 || !isAutoplay || isHovered) return;
+    if (!isFullscreen || safeImages.length <= 1 || !isAutoplay || isFullscreenHovered) return;
     const timer = setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % safeImages.length);
     }, 3000);
     return () => clearInterval(timer);
-  }, [safeImages.length, isAutoplay, isHovered]);
+  }, [safeImages.length, isAutoplay, isFullscreen, isFullscreenHovered]);
 
   // Keyboard support in fullscreen modal
   useEffect(() => {
     if (!isFullscreen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
+      if (e.key === 'Escape') closeFullscreen();
       if (e.key === 'ArrowRight') setActiveIdx((prev) => (prev + 1) % safeImages.length);
       if (e.key === 'ArrowLeft') setActiveIdx((prev) => (prev - 1 + safeImages.length) % safeImages.length);
     };
@@ -152,7 +192,7 @@ export function ProductMediaViewer({
                 key={`${imgUrl}-grid-${idx}`}
                 onClick={() => {
                   setActiveIdx(idx);
-                  setIsFullscreen(true);
+                  openFullscreen();
                 }}
                 className={`relative ${safeImages.length === 1 ? heightClassName : 'h-[240px] sm:h-[280px]'} ${roundedClassName} overflow-hidden bg-neutral-100 ${borderClassName} cursor-zoom-in group`}
               >
@@ -219,11 +259,11 @@ export function ProductMediaViewer({
                   didDragRef.current = false;
                   return;
                 }
-                setIsFullscreen(true);
+                openFullscreen();
               }}
               style={{
                 transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                transform: zoomActive && isHovered ? 'scale(1.55)' : effectiveAnim === 'zoom-hover' ? 'scale(1.04)' : 'scale(1)',
+                transform: zoomActive && isHovered ? 'scale(1.55)' : 'scale(1)',
               }}
               className={`w-full h-full ${imgFitClass} cursor-zoom-in transition-all duration-300 ease-out ${
                 effectiveAnim === 'fade'
@@ -238,24 +278,11 @@ export function ProductMediaViewer({
 
             {/* Top-end Controls: Autoplay Play/Pause + Fullscreen */}
             <div className="absolute top-3.5 end-3.5 z-20 flex items-center gap-2">
-              {safeImages.length > 1 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsAutoplay((p) => !p);
-                  }}
-                  title={isAutoplay ? t('media_viewer.pause') : t('media_viewer.play')}
-                  className="w-9 h-9 rounded-full bg-white/95 hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] border border-neutral-200 text-neutral-800 shadow-sm flex items-center justify-center transition cursor-pointer"
-                >
-                  {isAutoplay && !isHovered ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setIsFullscreen(true);
+                  openFullscreen();
                 }}
                 title={t('media_viewer.fullscreen')}
                 className="w-9 h-9 rounded-full bg-white/95 hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] border border-neutral-200 text-neutral-800 shadow-sm flex items-center justify-center transition cursor-pointer"
@@ -301,6 +328,7 @@ export function ProductMediaViewer({
                           setActiveIdx(idx);
                         }}
                         aria-label={`Image ${idx + 1}`}
+                        aria-current={activeIdx === idx}
                         className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
                           activeIdx === idx
                             ? 'w-6 bg-[var(--royal-primary)] shadow-sm'
@@ -322,17 +350,24 @@ export function ProductMediaViewer({
         </div>
       )}
 
-      {/* Centralized Fullscreen Lightbox Modal (Light Luxury) */}
-      <Modal
-        isOpen={isFullscreen}
-        onClose={() => setIsFullscreen(false)}
-        title={alt || 'Aperçu Galerie'}
-        subtitle={`Image ${activeIdx + 1} / ${safeImages.length}`}
-        type="details"
-        size="5xl"
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-            <div className="flex items-center gap-2">
+      {/* True Full-Viewport Fullscreen Viewer */}
+      {isFullscreen && (
+        <div
+          ref={fsContainerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={alt || 'Aperçu Galerie Plein Écran'}
+          className="fixed inset-0 z-[99999] bg-white flex flex-col justify-between p-4 sm:p-6 select-none"
+        >
+          {/* Top Bar */}
+          <div className="flex items-center justify-between gap-3 border-b border-[#E6E1D6] pb-3 shrink-0">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#1D232E] truncate">{alt || 'Aperçu Galerie'}</h3>
+              <p className="text-[11px] font-mono text-slate-500">
+                Image {activeIdx + 1} / {safeImages.length}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
               {safeImages.length > 1 && (
                 <button
                   type="button"
@@ -347,7 +382,7 @@ export function ProductMediaViewer({
               <button
                 type="button"
                 onClick={() => setFullscreenZoom((z) => !z)}
-                title="Zoom"
+                title="Zoom 2×"
                 className={`px-3.5 py-2 rounded-full border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                   fullscreenZoom
                     ? 'bg-[var(--royal-primary)] text-[var(--royal-primary-text)] border-[var(--royal-primary)]'
@@ -355,30 +390,36 @@ export function ProductMediaViewer({
                 }`}
               >
                 <ZoomIn className="w-3.5 h-3.5" />
-                <span>{fullscreenZoom ? 'Zoom 1.5×' : 'Zoomer'}</span>
+                <span>{fullscreenZoom ? 'Zoom 2×' : 'Zoomer'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={closeFullscreen}
+                className="px-4 py-2 rounded-full border border-neutral-300 bg-[#F8F9FA] hover:bg-neutral-200 text-xs font-bold text-[#1D232E] transition cursor-pointer"
+              >
+                Fermer (Esc)
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(false)}
-              className="px-4 py-2 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-bold text-[#1D232E] transition cursor-pointer"
-            >
-              Fermer
-            </button>
           </div>
-        }
-      >
-        <div className="p-6 space-y-4">
+
+          {/* Fullscreen Image Stage */}
           <div
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-            className="relative h-[58vh] flex items-center justify-center rounded-2xl bg-[#F8F9FA] border border-[#E6E1D6] overflow-hidden p-4"
+            onMouseEnter={() => setIsFullscreenHovered(true)}
+            onMouseLeave={() => setIsFullscreenHovered(false)}
+            onMouseMove={(e) => {
+              if (!fullscreenZoom) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+              const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+              setFsZoomOrigin({ x, y });
+            }}
+            className="relative flex-1 flex items-center justify-center overflow-hidden my-3 rounded-2xl bg-[#F8F9FA] border border-[#E6E1D6]"
           >
             {safeImages.length > 1 && (
               <button
                 type="button"
                 onClick={() => setActiveIdx((prev) => (prev - 1 + safeImages.length) % safeImages.length)}
-                className="absolute left-3 sm:left-5 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] border border-[#E6E1D6] text-[#1D232E] shadow-md flex items-center justify-center transition cursor-pointer"
+                className="absolute left-4 z-20 w-11 h-11 rounded-full bg-white/95 hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] border border-[#E6E1D6] text-[#1D232E] shadow-md flex items-center justify-center transition cursor-pointer"
                 aria-label="Image précédente"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -389,8 +430,12 @@ export function ProductMediaViewer({
               src={currentUrl}
               alt={alt}
               onClick={() => setFullscreenZoom((z) => !z)}
-              className={`max-h-[54vh] max-w-full rounded-xl object-contain transition-transform duration-300 cursor-zoom-in ${
-                fullscreenZoom ? 'scale-150 cursor-zoom-out' : 'scale-100'
+              style={{
+                transformOrigin: `${fsZoomOrigin.x}% ${fsZoomOrigin.y}%`,
+                transform: fullscreenZoom ? 'scale(2)' : 'scale(1)',
+              }}
+              className={`max-h-[78vh] max-w-[90vw] object-contain transition-transform duration-200 ${
+                fullscreenZoom ? 'cursor-zoom-out' : 'cursor-zoom-in'
               }`}
             />
 
@@ -398,7 +443,7 @@ export function ProductMediaViewer({
               <button
                 type="button"
                 onClick={() => setActiveIdx((prev) => (prev + 1) % safeImages.length)}
-                className="absolute right-3 sm:right-5 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] border border-[#E6E1D6] text-[#1D232E] shadow-md flex items-center justify-center transition cursor-pointer"
+                className="absolute right-4 z-20 w-11 h-11 rounded-full bg-white/95 hover:bg-[var(--royal-primary)] hover:text-[var(--royal-primary-text)] border border-[#E6E1D6] text-[#1D232E] shadow-md flex items-center justify-center transition cursor-pointer"
                 aria-label="Image suivante"
               >
                 <ChevronRight className="w-5 h-5" />
@@ -406,26 +451,27 @@ export function ProductMediaViewer({
             )}
           </div>
 
+          {/* Dots */}
           {safeImages.length > 1 && (
-            <div className="flex items-center justify-center gap-2.5 overflow-x-auto pb-1">
-              {safeImages.map((imgUrl, idx) => (
+            <div className="flex items-center justify-center gap-2.5 pt-1 shrink-0">
+              {safeImages.map((_, idx) => (
                 <button
                   key={`fs-${idx}`}
                   type="button"
                   onClick={() => setActiveIdx(idx)}
-                  className={`w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition cursor-pointer bg-white ${
+                  aria-label={`Afficher l’image ${idx + 1}`}
+                  aria-current={activeIdx === idx}
+                  className={`h-2.5 rounded-full shrink-0 transition-all cursor-pointer ${
                     activeIdx === idx
-                      ? 'border-[var(--royal-primary)] scale-105 shadow-md'
-                      : 'border-neutral-200 opacity-65 hover:opacity-100'
+                      ? 'w-8 bg-[var(--royal-primary)] shadow-sm'
+                      : 'w-2.5 bg-slate-400/70 hover:bg-slate-600'
                   }`}
-                >
-                  <img src={imgUrl} alt="" className="w-full h-full object-cover" />
-                </button>
+                />
               ))}
             </div>
           )}
         </div>
-      </Modal>
+      )}
     </div>
   );
 }

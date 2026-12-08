@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { Button, Input, Textarea, Toggle, Select, Modal } from '@/components/ui';
 import { ImageDropzoneCropper } from '@/components/ui/image-dropzone-cropper';
+import { useFormsConfig } from '@/lib/forms-config';
 import { getSafeImageUrl } from '@/lib/cart-session';
 import { fetchApi } from '@/lib/api';
 import {
@@ -440,6 +441,7 @@ export function CmsCustomBlockContentEditor({
   products: any[];
 }) {
   const patch = (partial: Partial<CmsCustomBlock>) => onChange({ ...block, ...partial });
+  const formsConfig = useFormsConfig();
 
   return (
     <div className="space-y-4">
@@ -548,6 +550,20 @@ export function CmsCustomBlockContentEditor({
               value={block.cardImageHeightPx ?? 260}
               onChange={(e) => patch({ cardImageHeightPx: Number(e.target.value) || 260 })}
             />
+            <Select
+              label="Ordre / Tri des Articles"
+              value={block.sortBy || 'newest'}
+              onChange={(e) => patch({ sortBy: e.target.value as any })}
+              options={[
+                { value: 'newest', label: 'Plus récents' },
+                { value: 'best_selling', label: 'Meilleures ventes' },
+                { value: 'best_rated', label: 'Mieux notés' },
+                { value: 'most_viewed', label: 'Plus consultés' },
+                { value: 'highest_stock', label: 'Plus grand stock' },
+                { value: 'price_asc', label: 'Prix croissant' },
+                { value: 'price_desc', label: 'Prix décroissant' },
+              ]}
+            />
           </div>
           <CmsDynamicTargetSelector
             label="Source Dynamique des Articles"
@@ -565,7 +581,19 @@ export function CmsCustomBlockContentEditor({
 
       {block.type === 'CATEGORY_STRIP' && (
         <div className="space-y-4">
-          <Input label="Titre Section Catégories" value={block.title || ''} onChange={(e) => patch({ title: e.target.value })} />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input label="Titre Section Catégories" value={block.title || ''} onChange={(e) => patch({ title: e.target.value })} />
+            <Select
+              label="Ordre / Tri des Catégories"
+              value={block.sortBy || 'newest'}
+              onChange={(e) => patch({ sortBy: e.target.value as any })}
+              options={[
+                { value: 'newest', label: 'Ordre par défaut' },
+                { value: 'highest_stock', label: 'Plus d’articles' },
+                { value: 'name_asc', label: 'Alphabétique (A-Z)' },
+              ]}
+            />
+          </div>
           <CmsDynamicTargetSelector
             label="Catégories Affichées"
             targetType={block.targetType || 'AUTO'}
@@ -618,7 +646,16 @@ export function CmsCustomBlockContentEditor({
       )}
 
       {block.type === 'CONTACT_EMBED' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Select
+            label="Formulaire Dynamique"
+            value={block.formId || 'contact'}
+            onChange={(e) => patch({ formId: e.target.value })}
+            options={formsConfig.forms.map((f) => ({
+              value: f.id,
+              label: `${f.title} (${f.fields.filter((fld) => fld.visible).length} champs)`,
+            }))}
+          />
           <Input label="Titre Formulaire" value={block.title || ''} onChange={(e) => patch({ title: e.target.value })} />
           <Input label="Sous-titre Formulaire" value={block.subtitle || ''} onChange={(e) => patch({ subtitle: e.target.value })} />
         </div>

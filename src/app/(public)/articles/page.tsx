@@ -10,6 +10,7 @@ import { getSafeImageUrl } from '@/lib/cart-session';
 import { fetchAllPaginated } from '@/lib/api';
 import { CmsElementWrapper, CmsCustomBlockRenderer, CmsViewCodeInjector } from '@/components/storefront/CmsElementRuntime';
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
+import { RecentlyViewedStrip } from '@/components/storefront/RecentlyViewedStrip';
 import {
   Filter,
   ArrowUpDown,
@@ -398,9 +399,13 @@ function ArticlesContent() {
         if (urlMaxPrice) params.set('maxPrice', urlMaxPrice);
         params.set('page', String(effectivePage));
         params.set('limit', String(perPage));
+        params.set('compact', 'true');
 
         if (effectiveTargetIds.length > 0) {
-          const { items: allPublic } = await fetchAllPaginated<StorefrontProduct>('/products/storefront', 200);
+          const { items: allPublic } = await fetchAllPaginated<StorefrontProduct>(
+            '/products/storefront?compact=true',
+            200,
+          );
           const targeted = effectiveTargetIds
             .map((id) => allPublic.find((p) => p.id === id))
             .filter(Boolean) as StorefrontProduct[];
@@ -1221,6 +1226,7 @@ function ArticlesContent() {
           {headerBlock}
         </CmsElementWrapper>
       )}
+      <RecentlyViewedStrip />
       {Array.isArray(articlesCfg.customBlocks) &&
         articlesCfg.customBlocks.map((cb) => (
           <CmsCustomBlockRenderer key={cb.id} block={cb} viewKey="articles" categories={categories} products={products} />

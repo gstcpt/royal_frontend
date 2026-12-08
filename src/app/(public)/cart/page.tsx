@@ -9,6 +9,7 @@ import { StorefrontPageHeader } from '@/components/storefront/StorefrontPageHead
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
 import { CmsElementWrapper, CmsCustomBlockRenderer, CmsViewCodeInjector } from '@/components/storefront/CmsElementRuntime';
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
+import { RecentlyViewedStrip } from '@/components/storefront/RecentlyViewedStrip';
 import {
   ShoppingBag,
   Trash2,
@@ -31,6 +32,15 @@ interface CartItem {
   variantName: string | null;
   sku: string;
   image: string | null;
+  attributesJson?: Record<string, any> | null;
+  availableVariants?: Array<{
+    id: string;
+    sku: string;
+    name: string;
+    imageUrl?: string | null;
+    attributesJson?: Record<string, any> | null;
+    stockQuantity?: number;
+  }>;
   unitPrice: number;
   quantity: number;
   lineTotal: number;
@@ -56,8 +66,8 @@ export default function CartPage() {
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
 
-  const [shippingThreshold, setShippingThreshold] = useState<number>(150.0);
-  const [standardShippingFee, setStandardShippingFee] = useState<number>(7.0);
+  const [shippingThreshold, setShippingThreshold] = useState<number>(499.0);
+  const [standardShippingFee, setStandardShippingFee] = useState<number>(8.0);
   const [vatRate, setVatRate] = useState<number>(19);
 
   // Fetch cart & shipping config
@@ -108,6 +118,23 @@ export default function CartPage() {
       useCartStore.getState().fetchCart();
     } catch (e) {
       console.error('Failed to update quantity', e);
+    }
+  };
+
+  const handleChangeVariant = async (itemId: string, quantity: number, nextVariantId: string) => {
+    try {
+      const res = await fetch(`/api/v1/cart/items/${itemId}`, {
+        method: 'PUT',
+        headers: getCartHeaders(true),
+        body: JSON.stringify({ quantity, variantId: nextVariantId }),
+      });
+      const data = await res.json();
+      if (data.data?.items) {
+        setItems(data.data.items);
+      }
+      useCartStore.getState().fetchCart();
+    } catch (e) {
+      console.error('Failed to switch variant', e);
     }
   };
 
@@ -185,7 +212,9 @@ export default function CartPage() {
     isFreeShippingCoupon || subtotalAfterDiscount >= shippingThreshold || subtotal === 0
       ? 0
       : standardShippingFee;
-  const taxAmount = Number((subtotalAfterDiscount * (vatRate / 100)).toFixed(3));
+  const taxAmount = Number(
+    (subtotalAfterDiscount * (vatRate / (100 + vatRate))).toFixed(3),
+  );
   const finalTotal = Number((subtotalAfterDiscount + shippingCost).toFixed(3));
   const missingForFreeShipping = isFreeShippingCoupon ? 0 : Math.max(0, shippingThreshold - subtotalAfterDiscount);
   const progressPercent = isFreeShippingCoupon
@@ -290,11 +319,40 @@ export default function CartPage() {
                       <h3 className="font-sans font-bold tracking-tight text-base sm:text-lg text-[#0C1A14] leading-snug line-clamp-2">
                         {item.productName}
                       </h3>
-                      {item.variantName && (
-                        <p className="text-xs text-[#0C1A14]/60 mt-0.5 truncate">
-                          {t('cart.variant')} <span className="font-medium text-[#0C1A14]">{item.variantName}</span>
+                      {item.availableVariants && item.availableVariants.length > 1 ? (
+                        <div className="flex items-center gap-2 mt-1">
+                          {item.attributesJson?.colorHex && (
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                              style={{ backgroundColor: item.attributesJson.colorHex }}
+                            />
+                          )}
+                          <select
+                            value={item.variantId}
+                            onChange={(e) => handleChangeVariant(item.id, item.quantity, e.target.value)}
+                            aria-label="Changer la variante"
+                            className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-[#FBF9F5] text-xs font-semibold text-[#0C1A14] focus:outline-none focus:border-[#C59B27] cursor-pointer"
+                          >
+                            {item.availableVariants.map((av) => (
+                              <option key={av.id} value={av.id}>
+                                {av.name} ({av.stockQuantity ?? 0} en stock)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ) : item.variantName ? (
+                        <p className="text-xs text-[#0C1A14]/60 mt-0.5 truncate flex items-center gap-1.5">
+                          {item.attributesJson?.colorHex && (
+                            <span
+                              className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                              style={{ backgroundColor: item.attributesJson.colorHex }}
+                            />
+                          )}
+                          <span>
+                            {t('cart.variant')} <span className="font-medium text-[#0C1A14]">{item.variantName}</span>
+                          </span>
                         </p>
-                      )}
+                      ) : null}
                       <p className="text-xs text-[#0C1A14]/40 font-mono mt-0.5">{t('cart.sku')} {item.sku}</p>
                       <div className="mt-1.5 text-sm font-semibold text-[#0C1A14]">
                         {item.unitPrice.toFixed(3)} {t('common.currency')}
@@ -477,6 +535,7 @@ export default function CartPage() {
           </CmsElementWrapper>
         </div>
       )}
+      <RecentlyViewedStrip />
       {Array.isArray(cartCfg.customBlocks) &&
         cartCfg.customBlocks.map((cb) => <CmsCustomBlockRenderer key={cb.id} block={cb} viewKey="cart" />)}
     </div>
