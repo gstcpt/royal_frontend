@@ -35,6 +35,7 @@ import { trackMarketingEvent } from './MarketingPixelsTracker';
 import { QuickOrderModal } from './QuickOrderModal';
 import { ShareProductModal } from './ShareProductModal';
 import { ProductReviewModal } from './ProductReviewModal';
+import { useUxConfig } from '@/lib/ux-config';
 
 export interface StorefrontVariant {
   id: string;
@@ -150,6 +151,7 @@ export function ProductCard({
     loaded: reviewsLoaded,
     fetchMyReviews,
   } = useReviewStore();
+  const ux = useUxConfig();
 
   useEffect(() => {
     if (!reactionsLoaded && typeof window !== 'undefined' && localStorage.getItem('royal_token')) {
@@ -796,7 +798,7 @@ export function ProductCard({
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
-              {articleFlags.showQuickViewButton && (
+              {articleFlags.showQuickViewButton && ux.quickViewModal?.enabled !== false && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -966,7 +968,7 @@ export function ProductCard({
               )}
 
               <div className="pointer-events-auto flex flex-col gap-1.5">
-                {articleFlags.showQuickViewButton && (
+                {articleFlags.showQuickViewButton && ux.quickViewModal?.enabled !== false && (
                   <button
                     type="button"
                     onClick={(e) => {

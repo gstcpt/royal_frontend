@@ -177,16 +177,15 @@ export function HeaderInboxPopovers({ isClientOnly }: { isClientOnly: boolean })
                     {unreadContacts} {t('dashboard.unread_suffix')}
                   </span>
                 </div>
-                {unreadContacts > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllContactsRead}
-                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#9A7414] hover:underline cursor-pointer shrink-0"
-                  >
-                    <CheckCheck className="w-3 h-3" />
-                    <span>{t('dashboard.mark_all_read')}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={markAllContactsRead}
+                  disabled={unreadContacts === 0}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold text-[#9A7414] hover:underline cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <CheckCheck className="w-3 h-3" />
+                  <span>{t('dashboard.mark_all_read')}</span>
+                </button>
               </div>
               <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                 {contacts.length === 0 ? (
@@ -278,16 +277,15 @@ export function HeaderInboxPopovers({ isClientOnly }: { isClientOnly: boolean })
                   {unreadNotifs} {t('dashboard.unread_suffix')}
                 </span>
               </div>
-              {unreadNotifs > 0 && (
                 <button
                   type="button"
                   onClick={markAllNotifsRead}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-[#9A7414] hover:underline cursor-pointer shrink-0"
+                  disabled={unreadNotifs === 0}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold text-[#9A7414] hover:underline cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <CheckCheck className="w-3 h-3" />
                   <span>{t('dashboard.mark_all_read')}</span>
                 </button>
-              )}
             </div>
             <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
               {notifications.length === 0 ? (

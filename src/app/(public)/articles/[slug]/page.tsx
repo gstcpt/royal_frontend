@@ -22,6 +22,8 @@ import { CmsElementWrapper, CmsCustomBlockRenderer, CmsViewCodeInjector } from '
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
 import { getFormFields, useFormsConfig } from '@/lib/forms-config';
 import { recordRecentlyViewed, useUxConfig } from '@/lib/ux-config';
+import { DeliveryEstimatorWidget } from '@/components/storefront/DeliveryEstimatorWidget';
+import { BackInStockAlertBox } from '@/components/storefront/BackInStockAlertBox';
 import {
   Star,
   Layers,
@@ -1352,6 +1354,16 @@ export default function ArticleDetailPage() {
                   {quickOrderFormError}
                 </p>
               )}
+              <DeliveryEstimatorWidget orderAmountTnd={activePrice * quantity} />
+              {selectedVariant &&
+                Number((selectedVariant as any).stockQuantity ?? (selectedVariant as any).stock ?? 0) <= 0 && (
+                  <BackInStockAlertBox
+                    productId={product.id}
+                    productName={product.name}
+                    sku={selectedVariant.sku || product.sku}
+                    variantName={selectedVariant.name}
+                  />
+                )}
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="submit"
@@ -1677,7 +1689,9 @@ export default function ArticleDetailPage() {
                     )}
                   </div>
                   <textarea
-                    required
+                    required={
+                      getFormFields(formsConfig, 'review').find((f) => f.key === 'body')?.required ?? false
+                    }
                     rows={3}
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
@@ -2017,6 +2031,7 @@ export default function ArticleDetailPage() {
           )}
 
           {/* Mobile Sticky Bottom Purchase Bar */}
+          {ux.stickyMobileAtcBar?.enabled !== false && (
           <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E6E1D6] px-3.5 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] no-print">
             <div className="max-w-lg mx-auto flex items-center justify-between gap-2.5">
               <div className="min-w-0">
@@ -2039,10 +2054,12 @@ export default function ArticleDetailPage() {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  aria-label={t('product.add_to_cart')}
-                  className="w-10 h-10 rounded-full border-[1.5px] border-[var(--royal-primary)] bg-white text-[var(--royal-primary)] flex items-center justify-center shadow-2xs cursor-pointer"
+                  title={ux.stickyMobileAtcBar?.buttonLabel || t('product.add_to_cart')}
+                  aria-label={ux.stickyMobileAtcBar?.buttonLabel || t('product.add_to_cart')}
+                  className="px-3 h-10 rounded-full border-[1.5px] border-[var(--royal-primary)] bg-white text-[var(--royal-primary)] text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
                 >
                   <ShoppingBag className="w-4 h-4" />
+                  <span>{ux.stickyMobileAtcBar?.buttonLabel || 'Ajouter'}</span>
                 </button>
                 <button
                   type="button"
@@ -2050,11 +2067,12 @@ export default function ArticleDetailPage() {
                   className="px-4 py-2.5 rounded-full bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>{t('actions.buy')}</span>
+                  <span>{ux.stickyMobileAtcBar?.quickOrderLabel || t('actions.buy')}</span>
                 </button>
               </div>
             </div>
           </div>
+          )}
         </>
       )}
     </div>

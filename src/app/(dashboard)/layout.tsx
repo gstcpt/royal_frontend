@@ -14,6 +14,7 @@ import { HeaderInboxPopovers } from '@/components/dashboard/HeaderInboxPopovers'
 import { GovernancePushMonitor } from '@/components/dashboard/GovernancePushMonitor';
 import { TopNavbarPosMenu, TopNavbarUserMenu } from '@/components/dashboard/TopNavbarMenus';
 import { DashboardCommandPalette } from '@/components/dashboard/DashboardCommandPalette';
+import { DashboardTopbarAlerts } from '@/components/dashboard/DashboardTopbarAlerts';
 import {
   DashboardVisibilityProvider,
   resolveRouteVisibility,
@@ -1549,8 +1550,9 @@ function DashboardLayoutInner({
             </button>
 
             <HeaderInboxPopovers isClientOnly={isClient} />
+            <DashboardTopbarAlerts />
             <DashboardCommandPalette />
-            <GovernancePushMonitor isHighRanked={isRoot || isSuperAdmin} />
+            <GovernancePushMonitor isHighRanked={isRoot || isSuperAdmin} isClientOnly={isClient} />
             {pathname === '/dashboard/pos' && (
               <TopNavbarPosMenu isHighRanked={isRoot || isSuperAdmin} />
             )}

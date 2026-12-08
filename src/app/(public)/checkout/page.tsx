@@ -13,6 +13,7 @@ import { StorefrontPageHeader } from '@/components/storefront/StorefrontPageHead
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
 import { CmsElementWrapper, CmsCustomBlockRenderer, CmsViewCodeInjector } from '@/components/storefront/CmsElementRuntime';
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
+import { getFormFields, useFormsConfig } from '@/lib/forms-config';
 import {
   ShieldCheck,
   Truck,
@@ -58,6 +59,12 @@ export default function CheckoutPage() {
 
   // Cart state
   const [items, setItems] = useState<CartItem[]>([]);
+  const formsConfig = useFormsConfig();
+  const checkoutFields = getFormFields(formsConfig, 'checkout');
+  const isCheckoutFieldRequired = (key: string, fallback = false) => {
+    const f = checkoutFields.find((x) => x.key === key);
+    return f ? Boolean(f.visible && f.required) : fallback;
+  };
   const [loadingCart, setLoadingCart] = useState(true);
   const [vatRate, setVatRate] = useState<number>(19);
 
@@ -597,7 +604,7 @@ export default function CheckoutPage() {
                   </label>
                   <input
                     type="text"
-                    required
+                    required={isCheckoutFieldRequired('firstName', false)}
                     value={formData.firstName}
                     onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                     placeholder="Ex: Mehdi"
@@ -610,7 +617,7 @@ export default function CheckoutPage() {
                   </label>
                   <input
                     type="text"
-                    required
+                    required={isCheckoutFieldRequired('lastName', false)}
                     value={formData.lastName}
                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                     placeholder="Ex: Trabelsi"
@@ -635,7 +642,7 @@ export default function CheckoutPage() {
                   </label>
                   <input
                     type="tel"
-                    required
+                    required={isCheckoutFieldRequired('phone', false)}
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="+216 98 123 456"
@@ -678,7 +685,7 @@ export default function CheckoutPage() {
                       {t('checkout.country')}
                     </label>
                     <select
-                      required
+                      required={isCheckoutFieldRequired('country', false)}
                       value={formData.country}
                       onChange={(e) => {
                         const nextC = e.target.value;
@@ -706,7 +713,7 @@ export default function CheckoutPage() {
                       {t('checkout.governorate_state')}
                     </label>
                     <select
-                      required
+                      required={isCheckoutFieldRequired('state', false)}
                       value={formData.state}
                       onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl border border-[#EFECE6] bg-[#FBF9F5] text-sm focus:outline-none focus:border-[#D4AF37]"
@@ -722,7 +729,7 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       type="text"
-                      required
+                      required={isCheckoutFieldRequired('city', false)}
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       placeholder="Ex: Mahdia"

@@ -53,6 +53,13 @@ type GrowthHubConfig = {
     dashboardCommandPalette: { enabled: boolean };
     ordersQuickProgression: { enabled: boolean; showPrintShortcut: boolean };
     cmsSplitPreview: { enabled: boolean; defaultDevice: 'desktop' | 'mobile' };
+    stickyMobileAtcBar: { enabled: boolean; buttonLabel: string; quickOrderLabel: string };
+    quickViewModal: { enabled: boolean };
+    deliveryFeeEstimator: { enabled: boolean; defaultFeeTnd: number; freeThresholdTnd: number; etaLabel: string };
+    backInStockAlert: { enabled: boolean; buttonLabel: string; channel: string };
+    quickPrintShortcuts: { enabled: boolean; enableCtrlP: boolean };
+    topbarAlertBadge: { enabled: boolean; lowStockThreshold: number };
+    savedFilterPresets: { enabled: boolean };
   };
 };
 
@@ -88,6 +95,13 @@ const DEFAULT_CFG: GrowthHubConfig = {
     dashboardCommandPalette: { enabled: true },
     ordersQuickProgression: { enabled: true, showPrintShortcut: true },
     cmsSplitPreview: { enabled: true, defaultDevice: 'desktop' },
+    stickyMobileAtcBar: { enabled: true, buttonLabel: 'Ajouter', quickOrderLabel: 'Commander' },
+    quickViewModal: { enabled: true },
+    deliveryFeeEstimator: { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' },
+    backInStockAlert: { enabled: true, buttonLabel: 'Me prévenir dès le retour en stock', channel: 'whatsapp_or_email' },
+    quickPrintShortcuts: { enabled: true, enableCtrlP: true },
+    topbarAlertBadge: { enabled: true, lowStockThreshold: 10 },
+    savedFilterPresets: { enabled: true },
   },
 };
 
@@ -1001,7 +1015,7 @@ export default function RootGrowthHubPage() {
             />
           </div>
 
-          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3 lg:col-span-2">
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">7. Aperçu Live Split-Screen CMS (Desktop / Mobile)</h3>
               <p className="text-[11px] text-slate-500">Affiche un aperçu iframe côte à côte dans /dashboard/root/storefront/views.</p>
@@ -1011,6 +1025,176 @@ export default function RootGrowthHubPage() {
               size="sm"
               checked={cfg.ux.cmsSplitPreview.enabled}
               onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, cmsSplitPreview: { ...p.ux.cmsSplitPreview, enabled: v } } }))}
+            />
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">8. Barre Mobile Fixe « Ajouter / Commander » (Fiche Article)</h3>
+                <p className="text-[11px] text-slate-500">Barre flottante en bas sur mobile quand le bouton principal sort de l’écran.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.stickyMobileAtcBar?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, stickyMobileAtcBar: { ...(p.ux.stickyMobileAtcBar || { buttonLabel: 'Ajouter', quickOrderLabel: 'Commander' }), enabled: v } } }))}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Libellé Panier</label>
+                <input
+                  type="text"
+                  value={cfg.ux.stickyMobileAtcBar?.buttonLabel ?? 'Ajouter'}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, stickyMobileAtcBar: { ...(p.ux.stickyMobileAtcBar || { enabled: true, quickOrderLabel: 'Commander' }), buttonLabel: e.target.value } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Libellé Commande</label>
+                <input
+                  type="text"
+                  value={cfg.ux.stickyMobileAtcBar?.quickOrderLabel ?? 'Commander'}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, stickyMobileAtcBar: { ...(p.ux.stickyMobileAtcBar || { enabled: true, buttonLabel: 'Ajouter' }), quickOrderLabel: e.target.value } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">9. Modale Aperçu Rapide (Quick-View Cartes Produits)</h3>
+              <p className="text-[11px] text-slate-500">Bouton œil sur les cartes produits (/, /articles) pour choisir la variante sans quitter la page.</p>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={cfg.ux.quickViewModal?.enabled ?? true}
+              onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, quickViewModal: { enabled: v } } }))}
+            />
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">10. Estimateur Frais & Délai par Gouvernorat</h3>
+                <p className="text-[11px] text-slate-500">Sélecteur gouvernorat (24 régions) sur /articles/[slug] et /cart avant checkout.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.deliveryFeeEstimator?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' }), enabled: v } } }))}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Frais défaut (TND)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cfg.ux.deliveryFeeEstimator?.defaultFeeTnd ?? 7}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, freeThresholdTnd: 150, etaLabel: '24–48h' }), defaultFeeTnd: Number(e.target.value) || 0 } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Seuil gratuit</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cfg.ux.deliveryFeeEstimator?.freeThresholdTnd ?? 150}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, etaLabel: '24–48h' }), freeThresholdTnd: Number(e.target.value) || 0 } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Délai affiché</label>
+                <input
+                  type="text"
+                  value={cfg.ux.deliveryFeeEstimator?.etaLabel ?? '24–48h'}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150 }), etaLabel: e.target.value } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">11. Alerte Retour en Stock (WhatsApp / Email)</h3>
+                <p className="text-[11px] text-slate-500">Remplace le bouton bloqué par « Me prévenir » quand le stock variante est à 0.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.backInStockAlert?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, backInStockAlert: { ...(p.ux.backInStockAlert || { buttonLabel: 'Me prévenir dès le retour en stock', channel: 'whatsapp_or_email' }), enabled: v } } }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Libellé du bouton alerte</label>
+              <input
+                type="text"
+                value={cfg.ux.backInStockAlert?.buttonLabel ?? 'Me prévenir dès le retour en stock'}
+                onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, backInStockAlert: { ...(p.ux.backInStockAlert || { enabled: true, channel: 'whatsapp_or_email' }), buttonLabel: e.target.value } } }))}
+                className="w-full rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">12. Raccourci Impression Rapide (Ctrl+P / Ticket / BL)</h3>
+              <p className="text-[11px] text-slate-500">Impression directe ticket POS & BL depuis /dashboard/orders et /dashboard/pos.</p>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={cfg.ux.quickPrintShortcuts?.enabled ?? true}
+              onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, quickPrintShortcuts: { ...(p.ux.quickPrintShortcuts || { enableCtrlP: true }), enabled: v } } }))}
+            />
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">13. Badge Alertes Stock Bas & Commandes en Attente (Topbar)</h3>
+                <p className="text-[11px] text-slate-500">Cloche temps réel dans la barre du haut Dashboard avec liens directs.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.topbarAlertBadge?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, topbarAlertBadge: { ...(p.ux.topbarAlertBadge || { lowStockThreshold: 10 }), enabled: v } } }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Seuil alerte stock bas (pièces)</label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={cfg.ux.topbarAlertBadge?.lowStockThreshold ?? 10}
+                onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, topbarAlertBadge: { ...(p.ux.topbarAlertBadge || { enabled: true }), lowStockThreshold: Number(e.target.value) || 10 } } }))}
+                className="w-32 rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">14. Vues & Filtres Enregistrés (Commandes, Articles, Clients)</h3>
+              <p className="text-[11px] text-slate-500">Permet aux équipes d’épingler des filtres rapides 1-clic sur les tableaux ERP.</p>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={cfg.ux.savedFilterPresets?.enabled ?? true}
+              onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, savedFilterPresets: { enabled: v } } }))}
             />
           </div>
         </div>
@@ -1362,7 +1546,7 @@ export default function RootGrowthHubPage() {
             />
           </div>
 
-          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3 lg:col-span-2">
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">7. Aperçu Live Split-Screen CMS (Desktop / Mobile)</h3>
               <p className="text-[11px] text-slate-500">Affiche un aperçu iframe côte à côte dans /dashboard/root/storefront/views.</p>
@@ -1372,6 +1556,176 @@ export default function RootGrowthHubPage() {
               size="sm"
               checked={cfg.ux.cmsSplitPreview.enabled}
               onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, cmsSplitPreview: { ...p.ux.cmsSplitPreview, enabled: v } } }))}
+            />
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">8. Barre Mobile Fixe « Ajouter / Commander » (Fiche Article)</h3>
+                <p className="text-[11px] text-slate-500">Barre flottante en bas sur mobile quand le bouton principal sort de l’écran.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.stickyMobileAtcBar?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, stickyMobileAtcBar: { ...(p.ux.stickyMobileAtcBar || { buttonLabel: 'Ajouter', quickOrderLabel: 'Commander' }), enabled: v } } }))}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Libellé Panier</label>
+                <input
+                  type="text"
+                  value={cfg.ux.stickyMobileAtcBar?.buttonLabel ?? 'Ajouter'}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, stickyMobileAtcBar: { ...(p.ux.stickyMobileAtcBar || { enabled: true, quickOrderLabel: 'Commander' }), buttonLabel: e.target.value } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Libellé Commande</label>
+                <input
+                  type="text"
+                  value={cfg.ux.stickyMobileAtcBar?.quickOrderLabel ?? 'Commander'}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, stickyMobileAtcBar: { ...(p.ux.stickyMobileAtcBar || { enabled: true, buttonLabel: 'Ajouter' }), quickOrderLabel: e.target.value } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">9. Modale Aperçu Rapide (Quick-View Cartes Produits)</h3>
+              <p className="text-[11px] text-slate-500">Bouton œil sur les cartes produits (/, /articles) pour choisir la variante sans quitter la page.</p>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={cfg.ux.quickViewModal?.enabled ?? true}
+              onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, quickViewModal: { enabled: v } } }))}
+            />
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">10. Estimateur Frais & Délai par Gouvernorat</h3>
+                <p className="text-[11px] text-slate-500">Sélecteur gouvernorat (24 régions) sur /articles/[slug] et /cart avant checkout.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.deliveryFeeEstimator?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' }), enabled: v } } }))}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Frais défaut (TND)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cfg.ux.deliveryFeeEstimator?.defaultFeeTnd ?? 7}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, freeThresholdTnd: 150, etaLabel: '24–48h' }), defaultFeeTnd: Number(e.target.value) || 0 } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Seuil gratuit</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={cfg.ux.deliveryFeeEstimator?.freeThresholdTnd ?? 150}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, etaLabel: '24–48h' }), freeThresholdTnd: Number(e.target.value) || 0 } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Délai affiché</label>
+                <input
+                  type="text"
+                  value={cfg.ux.deliveryFeeEstimator?.etaLabel ?? '24–48h'}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150 }), etaLabel: e.target.value } } }))}
+                  className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">11. Alerte Retour en Stock (WhatsApp / Email)</h3>
+                <p className="text-[11px] text-slate-500">Remplace le bouton bloqué par « Me prévenir » quand le stock variante est à 0.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.backInStockAlert?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, backInStockAlert: { ...(p.ux.backInStockAlert || { buttonLabel: 'Me prévenir dès le retour en stock', channel: 'whatsapp_or_email' }), enabled: v } } }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Libellé du bouton alerte</label>
+              <input
+                type="text"
+                value={cfg.ux.backInStockAlert?.buttonLabel ?? 'Me prévenir dès le retour en stock'}
+                onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, backInStockAlert: { ...(p.ux.backInStockAlert || { enabled: true, channel: 'whatsapp_or_email' }), buttonLabel: e.target.value } } }))}
+                className="w-full rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">12. Raccourci Impression Rapide (Ctrl+P / Ticket / BL)</h3>
+              <p className="text-[11px] text-slate-500">Impression directe ticket POS & BL depuis /dashboard/orders et /dashboard/pos.</p>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={cfg.ux.quickPrintShortcuts?.enabled ?? true}
+              onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, quickPrintShortcuts: { ...(p.ux.quickPrintShortcuts || { enableCtrlP: true }), enabled: v } } }))}
+            />
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">13. Badge Alertes Stock Bas & Commandes en Attente (Topbar)</h3>
+                <p className="text-[11px] text-slate-500">Cloche temps réel dans la barre du haut Dashboard avec liens directs.</p>
+              </div>
+              <Toggle
+                compact
+                size="sm"
+                checked={cfg.ux.topbarAlertBadge?.enabled ?? true}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, topbarAlertBadge: { ...(p.ux.topbarAlertBadge || { lowStockThreshold: 10 }), enabled: v } } }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Seuil alerte stock bas (pièces)</label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={cfg.ux.topbarAlertBadge?.lowStockThreshold ?? 10}
+                onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, topbarAlertBadge: { ...(p.ux.topbarAlertBadge || { enabled: true }), lowStockThreshold: Number(e.target.value) || 10 } } }))}
+                className="w-32 rounded-xl border border-[#E6E1D6] px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E6E1D6] rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">14. Vues & Filtres Enregistrés (Commandes, Articles, Clients)</h3>
+              <p className="text-[11px] text-slate-500">Permet aux équipes d’épingler des filtres rapides 1-clic sur les tableaux ERP.</p>
+            </div>
+            <Toggle
+              compact
+              size="sm"
+              checked={cfg.ux.savedFilterPresets?.enabled ?? true}
+              onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, savedFilterPresets: { enabled: v } } }))}
             />
           </div>
         </div>

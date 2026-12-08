@@ -14,6 +14,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
+import { SavedFilterPresetsBar } from '@/components/dashboard/SavedFilterPresetsBar';
 import { Button } from '@/components/ui/button';
 import { Modal, DeleteConfirmModal } from '@/components/ui/modal';
 import { Toast } from '@/components/ui/toast';
@@ -48,6 +49,7 @@ export interface CustomerItem {
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
+  const [customerSegmentFilter, setCustomerSegmentFilter] = useState<'ALL' | 'VIP' | 'B2B'>('ALL');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
@@ -411,8 +413,23 @@ export default function CustomersPage() {
         </div>
       </div>
 
+      <SavedFilterPresetsBar
+        scopeKey="customers"
+        defaultPresets={[
+          { id: 'all', label: 'Tous les clients', filters: { segment: 'ALL' }, builtIn: true },
+          { id: 'vip', label: 'Clients VIP', filters: { segment: 'VIP' }, builtIn: true },
+          { id: 'b2b', label: 'Entreprises B2B', filters: { segment: 'B2B' }, builtIn: true },
+        ]}
+        currentFilters={{ segment: customerSegmentFilter }}
+        onApplyPreset={(f) => setCustomerSegmentFilter((f.segment as 'ALL' | 'VIP' | 'B2B') || 'ALL')}
+      />
+
       <DataTable<CustomerItem>
-        data={customers}
+        data={customers.filter((c) => {
+          if (customerSegmentFilter === 'VIP') return Boolean(c.isVip);
+          if (customerSegmentFilter === 'B2B') return c.customerType === 'COMPANY' || Boolean(c.companyName);
+          return true;
+        })}
         isLoading={loading}
         columns={columns}
         keyExtractor={(item) => item.id}

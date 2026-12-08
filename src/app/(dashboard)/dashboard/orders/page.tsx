@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
+import { SavedFilterPresetsBar } from '@/components/dashboard/SavedFilterPresetsBar';
 import { Modal, DeleteConfirmModal } from '@/components/ui/modal';
 import { Toast } from '@/components/ui/toast';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
@@ -145,6 +146,18 @@ export default function DashboardOrdersPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
   const ux = useUxConfig();
+
+  useEffect(() => {
+    if (!ux.quickPrintShortcuts?.enabled || !ux.quickPrintShortcuts?.enableCtrlP) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        window.print();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ux.quickPrintShortcuts?.enabled, ux.quickPrintShortcuts?.enableCtrlP]);
 
   const NEXT_STATUS_STEP: Record<string, { next: string; label: string }> = {
     PENDING: { next: 'CONFIRMED', label: 'Confirmer (1-clic)' },
@@ -591,6 +604,15 @@ export default function DashboardOrdersPage() {
                 <CheckCircle2 className="w-3.5 h-3.5" />
               </button>
             )}
+            {ux.quickPrintShortcuts?.enabled && (
+              <Link
+                href={`/dashboard/orders/${row.id}?print=1`}
+                className="p-1.5 rounded-lg text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition shadow-2xs cursor-pointer"
+                title="Imprimer BL / Facture (1-clic)"
+              >
+                <Printer className="w-3.5 h-3.5" />
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => openOrderModal(row)}
@@ -729,6 +751,23 @@ export default function DashboardOrdersPage() {
           </button>
         ))}
       </div>
+
+      {/* 2b. Saved Filter Presets */}
+      <SavedFilterPresetsBar
+        scopeKey="orders"
+        defaultPresets={[
+          { id: 'all', label: 'Toutes', filters: { status: '', channel: 'ALL' }, builtIn: true },
+          { id: 'pending', label: 'À confirmer (PENDING)', filters: { status: 'PENDING', channel: 'ALL' }, builtIn: true },
+          { id: 'processing', label: 'En préparation', filters: { status: 'PROCESSING', channel: 'ALL' }, builtIn: true },
+          { id: 'pos', label: 'Ventes POS', filters: { status: '', channel: 'POS' }, builtIn: true },
+          { id: 'web', label: 'Commandes Web', filters: { status: '', channel: 'ONLINE' }, builtIn: true },
+        ]}
+        currentFilters={{ status: statusFilter, channel: channelFilter }}
+        onApplyPreset={(f) => {
+          setStatusFilter(f.status || '');
+          setChannelFilter((f.channel as 'ALL' | 'ONLINE' | 'POS') || 'ALL');
+        }}
+      />
 
       {/* 3. Main DataTable */}
       <DataTable

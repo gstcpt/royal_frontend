@@ -51,6 +51,7 @@ import { useSystemDocumentConfig } from '@/hooks/useSystemDocumentConfig';
 import { useAuthStore } from '@/stores/auth.store';
 import { usePosUiStore } from '@/stores/pos-ui.store';
 import { DocumentPrintHeader, DocumentPrintFooter } from '@/components/dashboard/DocumentPrintLayout';
+import { useUxConfig } from '@/lib/ux-config';
 
 interface PosShowroom {
   id: string;
@@ -168,6 +169,23 @@ export default function PosTerminalPage() {
   const [stockConfirmations, setStockConfirmations] = useState<
     Array<{ variantId?: string; productName: string; sku?: string; quantity: number; warehouseId: string }>
   >([]);
+  const ux = useUxConfig();
+
+  useEffect(() => {
+    if (!ux.quickPrintShortcuts?.enabled || !ux.quickPrintShortcuts?.enableCtrlP) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        if (receipt) {
+          window.print();
+        } else {
+          setIsPrePrintOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ux.quickPrintShortcuts?.enabled, ux.quickPrintShortcuts?.enableCtrlP, receipt]);
 
   const OFFLINE_QUEUE_KEY = 'royal_pos_offline_queue_v1';
   const OFFLINE_SNAPSHOT_KEY = 'royal_pos_catalog_snapshot_v1';

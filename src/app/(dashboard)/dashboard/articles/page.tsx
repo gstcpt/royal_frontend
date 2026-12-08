@@ -61,6 +61,7 @@ import {
   Breadcrumb,
   Toast,
 } from '@/components/ui';
+import { SavedFilterPresetsBar } from '@/components/dashboard/SavedFilterPresetsBar';
 import { formatTndCurrency, cn } from '@/lib/utils';
 import { API_BASE_URL, fetchApi, fetchAllPaginated } from '@/lib/api';
 import { Eye as _ArtEye, EyeOff as _ArtEyeOff, FileEdit as _ArtDraft, Sparkles as _ArtStar, FolderTree as _ArtCat } from 'lucide-react';
@@ -252,6 +253,7 @@ export default function DashboardArticlesPage() {
   const canSeeInventory = isRouteVisible('/dashboard/inventory');
   // Main Data States
   const [products, setProducts] = React.useState<ProductItem[]>([]);
+  const [articlePresetFilter, setArticlePresetFilter] = React.useState<'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'FEATURED'>('ALL');
   const [categories, setCategories] = React.useState<CategoryOption[]>([]);
   const [brands, setBrands] = React.useState<BrandOption[]>([]);
   const [characteristicsList, setCharacteristicsList] = React.useState<DynamicCharacteristic[]>([]);
@@ -1393,9 +1395,34 @@ export default function DashboardArticlesPage() {
         </div>
       </div>
 
+      {/* 2b. Saved Filter Presets */}
+      <div className="mb-3">
+        <SavedFilterPresetsBar
+          scopeKey="articles"
+          defaultPresets={[
+            { id: 'all', label: 'Tous les articles', filters: { mode: 'ALL' }, builtIn: true },
+            { id: 'low', label: 'Stock critique (< 5)', filters: { mode: 'LOW_STOCK' }, builtIn: true },
+            { id: 'out', label: 'Rupture (= 0)', filters: { mode: 'OUT_OF_STOCK' }, builtIn: true },
+            { id: 'feat', label: 'Mis en avant', filters: { mode: 'FEATURED' }, builtIn: true },
+          ]}
+          currentFilters={{ mode: articlePresetFilter }}
+          onApplyPreset={(f) => setArticlePresetFilter((f.mode as any) || 'ALL')}
+        />
+      </div>
+
       {/* 3. Main DataTable */}
       <DataTable<ProductItem>
-        data={products}
+        data={products.filter((p) => {
+          if (articlePresetFilter === 'ALL') return true;
+          const totalStk =
+            Array.isArray(p.variants) && p.variants.length > 0
+              ? p.variants.reduce((sum, v: any) => sum + Number(v.stockQuantity ?? 0), 0)
+              : Number((p as any).stockQuantity ?? 0);
+          if (articlePresetFilter === 'LOW_STOCK') return totalStk > 0 && totalStk < 5;
+          if (articlePresetFilter === 'OUT_OF_STOCK') return totalStk <= 0;
+          if (articlePresetFilter === 'FEATURED') return Boolean((p as any).isFeatured);
+          return true;
+        })}
         columns={columns}
         keyExtractor={(item) => item.id}
         searchPlaceholder="Rechercher un article par libellé, SKU, marque..."

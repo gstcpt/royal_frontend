@@ -10,6 +10,7 @@ import { useCmsConfig } from '@/providers/CmsConfigProvider';
 import { CmsElementWrapper, CmsCustomBlockRenderer, CmsViewCodeInjector } from '@/components/storefront/CmsElementRuntime';
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
 import { RecentlyViewedStrip } from '@/components/storefront/RecentlyViewedStrip';
+import { DeliveryEstimatorWidget } from '@/components/storefront/DeliveryEstimatorWidget';
 import {
   ShoppingBag,
   Trash2,
@@ -509,7 +510,8 @@ export default function CartPage() {
               </div>
 
               {/* Total & Checkout CTA */}
-              <div className="pt-5 border-t border-[#EFECE6] space-y-5">
+              <div className="pt-5 border-t border-[#EFECE6] space-y-4">
+                <DeliveryEstimatorWidget orderAmountTnd={subtotalAfterDiscount} />
                 <div className="flex justify-between items-baseline">
                   <span className="font-sans font-bold tracking-tight text-lg text-[#0C1A14]">{t('cart.total')}</span>
                   <div className="text-right">

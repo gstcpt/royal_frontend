@@ -24,6 +24,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useI18nStore } from '@/stores/i18n.store';
 import { getCartHeaders, getSafeImageUrl } from '@/lib/cart-session';
 import { formatTndCurrency } from '@/lib/utils';
+import { getFormFields, useFormsConfig } from '@/lib/forms-config';
 import { trackMarketingEvent } from './MarketingPixelsTracker';
 import type { StorefrontProduct, StorefrontVariant } from './ProductCard';
 
@@ -100,6 +101,12 @@ export function QuickOrderModal({
   const router = useRouter();
   const { user } = useAuthStore();
   const { t } = useI18nStore();
+  const formsConfig = useFormsConfig();
+  const quickOrderFields = getFormFields(formsConfig, 'quickOrder');
+  const isFieldRequired = (key: string, fallback = false) => {
+    const f = quickOrderFields.find((x) => x.key === key);
+    return f ? Boolean(f.visible && f.required) : fallback;
+  };
 
   const [variants, setVariants] = useState<StorefrontVariant[]>(product.variants || []);
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
@@ -392,13 +399,14 @@ export function QuickOrderModal({
       setSubmitError('Aucune variante disponible pour cet article.');
       return;
     }
-    if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.phone.trim()) {
-      setSubmitError('Veuillez saisir votre nom complet et votre numéro de téléphone.');
-      return;
-    }
-    if (!formData.city.trim() || !formData.street.trim()) {
-      setSubmitError('Veuillez renseigner la ville/délégation et l’adresse de livraison.');
-      return;
+    for (const f of quickOrderFields) {
+      if (!f.visible || !f.required) continue;
+      const val = String((formData as any)[f.key] ?? '').trim();
+      const emptyPhone = f.key === 'phone' && val === '+216';
+      if (!val || emptyPhone) {
+        setSubmitError(`Le champ "${f.label}" est obligatoire.`);
+        return;
+      }
     }
     if (loadingDeliveryQuote || !selectedDeliveryQuote?.available) {
       setSubmitError(t('checkout.err_carrier_unavailable'));
@@ -413,13 +421,13 @@ export function QuickOrderModal({
         items: [{ variantId: activeVariant.id, quantity }],
         guestInfo: {
           ...(formData.email.trim() ? { email: formData.email.trim() } : {}),
-          firstName: formData.firstName.trim(),
-          lastName: formData.lastName.trim(),
+          firstName: formData.firstName.trim() || 'Client',
+          lastName: formData.lastName.trim() || '',
           phone: formData.phone.trim(),
         },
         shippingAddress: {
-          firstName: formData.firstName.trim(),
-          lastName: formData.lastName.trim(),
+          firstName: formData.firstName.trim() || 'Client',
+          lastName: formData.lastName.trim() || '',
           phone: formData.phone.trim(),
           street: formData.street.trim(),
           city: formData.city.trim(),
@@ -702,7 +710,7 @@ export function QuickOrderModal({
                   </label>
                   <input
                     type="text"
-                    required
+                    required={isFieldRequired('firstName', false)}
                     value={formData.firstName}
                     onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                     placeholder="Ex: Mehdi"
@@ -715,7 +723,7 @@ export function QuickOrderModal({
                   </label>
                   <input
                     type="text"
-                    required
+                    required={isFieldRequired('lastName', false)}
                     value={formData.lastName}
                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                     placeholder="Ex: Trabelsi"
@@ -728,7 +736,7 @@ export function QuickOrderModal({
                   </label>
                   <input
                     type="tel"
-                    required
+                    required={isFieldRequired('phone', false)}
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="+216 XX XXX XXX"
@@ -755,7 +763,7 @@ export function QuickOrderModal({
                     {t('checkout.governorate')}
                   </label>
                   <select
-                    required
+                    required={isFieldRequired('state', false)}
                     value={formData.state}
                     onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                     className="w-full min-w-0 px-3 py-2 rounded-xl border border-[#EFECE6] bg-[#FBF9F5] text-xs focus:outline-none focus:border-[#D4AF37]"
@@ -773,7 +781,7 @@ export function QuickOrderModal({
                   </label>
                   <input
                     type="text"
-                    required
+                    required={isFieldRequired('city', false)}
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     placeholder="Ex: Mahdia"
@@ -801,7 +809,7 @@ export function QuickOrderModal({
                 </label>
                 <input
                   type="text"
-                  required
+                  required={isFieldRequired('street', false)}
                   value={formData.street}
                   onChange={(e) => setFormData({ ...formData, street: e.target.value })}
                   placeholder="Ex: Avenue Habib Bourguiba, Résidence El Amen Apt 4"

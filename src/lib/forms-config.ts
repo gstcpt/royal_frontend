@@ -149,7 +149,7 @@ export function useFormsConfig() {
 
   useEffect(() => {
     let active = true;
-    fetchApi('/storefront-cms/public-forms-config')
+    fetchApi('/storefront-cms/public-forms-config', { cache: 'no-store' })
       .then((res: any) => {
         if (!active) return;
         const payload = res?.data ?? res;

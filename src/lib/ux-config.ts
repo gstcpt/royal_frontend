@@ -16,6 +16,13 @@ export interface UxExperienceConfig {
   dashboardCommandPalette: { enabled: boolean };
   ordersQuickProgression: { enabled: boolean; showPrintShortcut: boolean };
   cmsSplitPreview: { enabled: boolean; defaultDevice: 'desktop' | 'mobile' };
+  stickyMobileAtcBar: { enabled: boolean; buttonLabel: string; quickOrderLabel: string };
+  quickViewModal: { enabled: boolean };
+  deliveryFeeEstimator: { enabled: boolean; defaultFeeTnd: number; freeThresholdTnd: number; etaLabel: string };
+  backInStockAlert: { enabled: boolean; buttonLabel: string; channel: string };
+  quickPrintShortcuts: { enabled: boolean; enableCtrlP: boolean };
+  topbarAlertBadge: { enabled: boolean; lowStockThreshold: number };
+  savedFilterPresets: { enabled: boolean };
 }
 
 export const DEFAULT_UX_CONFIG: UxExperienceConfig = {
@@ -32,6 +39,13 @@ export const DEFAULT_UX_CONFIG: UxExperienceConfig = {
   dashboardCommandPalette: { enabled: true },
   ordersQuickProgression: { enabled: true, showPrintShortcut: true },
   cmsSplitPreview: { enabled: true, defaultDevice: 'desktop' },
+  stickyMobileAtcBar: { enabled: true, buttonLabel: 'Ajouter', quickOrderLabel: 'Commander' },
+  quickViewModal: { enabled: true },
+  deliveryFeeEstimator: { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' },
+  backInStockAlert: { enabled: true, buttonLabel: 'Me prévenir dès le retour en stock', channel: 'whatsapp_or_email' },
+  quickPrintShortcuts: { enabled: true, enableCtrlP: true },
+  topbarAlertBadge: { enabled: true, lowStockThreshold: 10 },
+  savedFilterPresets: { enabled: true },
 };
 
 let cachedUx: UxExperienceConfig | null = null;
@@ -54,6 +68,13 @@ export function useUxConfig(): UxExperienceConfig {
             dashboardCommandPalette: { ...DEFAULT_UX_CONFIG.dashboardCommandPalette, ...(incoming.dashboardCommandPalette || {}) },
             ordersQuickProgression: { ...DEFAULT_UX_CONFIG.ordersQuickProgression, ...(incoming.ordersQuickProgression || {}) },
             cmsSplitPreview: { ...DEFAULT_UX_CONFIG.cmsSplitPreview, ...(incoming.cmsSplitPreview || {}) },
+            stickyMobileAtcBar: { ...DEFAULT_UX_CONFIG.stickyMobileAtcBar, ...(incoming.stickyMobileAtcBar || {}) },
+            quickViewModal: { ...DEFAULT_UX_CONFIG.quickViewModal, ...(incoming.quickViewModal || {}) },
+            deliveryFeeEstimator: { ...DEFAULT_UX_CONFIG.deliveryFeeEstimator, ...(incoming.deliveryFeeEstimator || {}) },
+            backInStockAlert: { ...DEFAULT_UX_CONFIG.backInStockAlert, ...(incoming.backInStockAlert || {}) },
+            quickPrintShortcuts: { ...DEFAULT_UX_CONFIG.quickPrintShortcuts, ...(incoming.quickPrintShortcuts || {}) },
+            topbarAlertBadge: { ...DEFAULT_UX_CONFIG.topbarAlertBadge, ...(incoming.topbarAlertBadge || {}) },
+            savedFilterPresets: { ...DEFAULT_UX_CONFIG.savedFilterPresets, ...(incoming.savedFilterPresets || {}) },
           };
           cachedUx = merged;
           setUx(merged);
