@@ -1,4 +1,4 @@
-const CACHE_NAME = 'royal-erp-pos-v2';
+const CACHE_NAME = 'royal-erp-pos-v3';
 const PRECACHE_URLS = ['/dashboard/pos', '/manifest.webmanifest', '/icon.png'];
 const IS_LOCALHOST = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
 
