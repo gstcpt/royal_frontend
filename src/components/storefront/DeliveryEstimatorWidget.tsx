@@ -17,8 +17,8 @@ export function DeliveryEstimatorWidget({ orderAmountTnd }: { orderAmountTnd: nu
 
   if (!ux.deliveryFeeEstimator?.enabled) return null;
 
-  const threshold = Number(ux.deliveryFeeEstimator.freeThresholdTnd ?? 150);
-  const baseFee = Number(ux.deliveryFeeEstimator.defaultFeeTnd ?? 7);
+  const threshold = Number(ux.deliveryFeeEstimator.freeThresholdTnd ?? 499);
+  const baseFee = Number(ux.deliveryFeeEstimator.defaultFeeTnd ?? 8);
   const isFree = threshold > 0 && orderAmountTnd >= threshold;
   const remaining = Math.max(0, threshold - orderAmountTnd);
 

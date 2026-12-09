@@ -16,7 +16,7 @@ export function MiniCartDrawer() {
 
   const items = cart?.items || [];
   const subtotal = Number(cart?.subtotal || 0);
-  const threshold = Math.max(1, Number(ux.miniCartDrawer.freeShippingThresholdTnd || 150));
+  const threshold = Math.max(1, Number(ux.miniCartDrawer.freeShippingThresholdTnd || 499));
   const remaining = Math.max(0, threshold - subtotal);
   const progressPct = Math.min(100, Math.round((subtotal / threshold) * 100));
 

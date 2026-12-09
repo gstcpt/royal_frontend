@@ -26,7 +26,7 @@ export interface UxExperienceConfig {
 }
 
 export const DEFAULT_UX_CONFIG: UxExperienceConfig = {
-  miniCartDrawer: { enabled: true, freeShippingThresholdTnd: 150 },
+  miniCartDrawer: { enabled: true, freeShippingThresholdTnd: 499 },
   mobileTopSearch: { enabled: true, placeholder: 'Rechercher un article, SKU...' },
   recentlyViewedStrip: { enabled: true, maxItems: 4, title: 'Récemment consultés' },
   whatsappQuickOrder: {
@@ -41,7 +41,7 @@ export const DEFAULT_UX_CONFIG: UxExperienceConfig = {
   cmsSplitPreview: { enabled: true, defaultDevice: 'desktop' },
   stickyMobileAtcBar: { enabled: true, buttonLabel: 'Ajouter', quickOrderLabel: 'Commander' },
   quickViewModal: { enabled: true },
-  deliveryFeeEstimator: { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' },
+  deliveryFeeEstimator: { enabled: true, defaultFeeTnd: 8, freeThresholdTnd: 499, etaLabel: '24–48h' },
   backInStockAlert: { enabled: true, buttonLabel: 'Me prévenir dès le retour en stock', channel: 'whatsapp_or_email' },
   quickPrintShortcuts: { enabled: true, enableCtrlP: true },
   topbarAlertBadge: { enabled: true, lowStockThreshold: 10 },

@@ -190,6 +190,7 @@ export default function RolesPermissionsPage() {
   const [roleViewsMap, setRoleViewsMap] = React.useState<Record<string, string[]>>({});
   const [savedRoleViewsMap, setSavedRoleViewsMap] = React.useState<Record<string, string[]>>({});
   const [dirtyViewRoles, setDirtyViewRoles] = React.useState<Set<string>>(new Set());
+  const [visibilityList, setVisibilityList] = React.useState<any[]>([]);
   const [visibilityMap, setVisibilityMap] = React.useState<Record<string, 'PUBLIC' | 'PRIVATE'>>({});
   const [permissionViews, setPermissionViews] = React.useState<StudioPermissionViewMeta[]>([]);
   const [syncingScanner, setSyncingScanner] = React.useState(false);
@@ -303,6 +304,7 @@ export default function RolesPermissionsPage() {
 
       const rawVis = visibilityRes?.data?.value ?? visibilityRes?.value ?? [];
       if (Array.isArray(rawVis)) {
+        setVisibilityList(rawVis);
         const visMap: Record<string, 'PUBLIC' | 'PRIVATE'> = {};
         rawVis.forEach((item: any) => {
           if (item?.key) visMap[item.key] = item.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
@@ -338,48 +340,77 @@ export default function RolesPermissionsPage() {
     loadMatrix();
   }, [loadMatrix]);
 
-  const markDirtyStatus = React.useCallback(
-    (roleName: string, nextSet: Set<string>, savedMap: Record<string, Set<string>>) => {
-      const orig = savedMap[roleName] || new Set<string>();
-      const changed =
-        orig.size !== nextSet.size || Array.from(nextSet).some((id) => !orig.has(id));
-      setDirtyRoles((prev) => {
-        const next = new Set(prev);
-        if (changed) next.add(roleName);
-        else next.delete(roleName);
-        return next;
-      });
+  const recomputeDirtyPerms = React.useCallback(
+    (nextMap: Record<string, Set<string>>, savedMap: Record<string, Set<string>>) => {
+      const nextDirty = new Set<string>();
+      for (const roleName of new Set([...Object.keys(nextMap), ...Object.keys(savedMap)])) {
+        if (roleName === 'ROOT') continue;
+        const orig = savedMap[roleName] || new Set<string>();
+        const curr = nextMap[roleName] || new Set<string>();
+        if (orig.size !== curr.size || Array.from(curr).some((id) => !orig.has(id))) {
+          nextDirty.add(roleName);
+        }
+      }
+      setDirtyRoles(nextDirty);
     },
     [],
   );
 
-  const togglePermission = (roleName: string, permId: string) => {
-    if (roleName === 'ROOT') return;
-    setRolePermSets((prev) => {
-      const next = { ...prev };
-      const current = new Set(next[roleName] || []);
-      if (current.has(permId)) current.delete(permId);
-      else current.add(permId);
-      next[roleName] = current;
-      markDirtyStatus(roleName, current, savedRolePermSets);
-      return next;
+  const recomputeDirtyViews = React.useCallback(
+    (nextMap: Record<string, string[]>, savedMap: Record<string, string[]>) => {
+      const nextDirty = new Set<string>();
+      for (const roleName of new Set([...Object.keys(nextMap), ...Object.keys(savedMap)])) {
+        if (roleName === 'ROOT') continue;
+        const orig = new Set(savedMap[roleName] || []);
+        const curr = new Set(nextMap[roleName] || []);
+        if (orig.size !== curr.size || Array.from(curr).some((r) => !orig.has(r))) {
+          nextDirty.add(roleName);
+        }
+      }
+      setDirtyViewRoles(nextDirty);
+    },
+    [],
+  );
+
+  React.useEffect(() => {
+    recomputeDirtyPerms(rolePermSets, savedRolePermSets);
+  }, [rolePermSets, savedRolePermSets, recomputeDirtyPerms]);
+
+  React.useEffect(() => {
+    recomputeDirtyViews(roleViewsMap, savedRoleViewsMap);
+  }, [roleViewsMap, savedRoleViewsMap, recomputeDirtyViews]);
+
+  const ensureViewEnabledForRole = React.useCallback((roleName: string, viewPath?: string) => {
+    if (!viewPath || roleName === 'ROOT') return;
+    setRoleViewsMap((prev) => {
+      const base = prev[roleName] || ['/dashboard'];
+      if (base.includes(viewPath)) return prev;
+      return { ...prev, [roleName]: Array.from(new Set([...base, viewPath])) };
     });
+  }, []);
+
+  const togglePermission = (roleName: string, permId: string, autoEnableViewPath?: string) => {
+    if (roleName === 'ROOT') return;
+    const currentlyChecked = Boolean(rolePermSets[roleName]?.has(permId));
+    setRolePermSets((prev) => {
+      const current = new Set(prev[roleName] || []);
+      if (currentlyChecked) current.delete(permId);
+      else current.add(permId);
+      return { ...prev, [roleName]: current };
+    });
+    if (!currentlyChecked && autoEnableViewPath) {
+      ensureViewEnabledForRole(roleName, autoEnableViewPath);
+    }
   };
 
   const toggleModulePermsForRole = (roleName: string, perms: ApiPermission[]) => {
     if (roleName === 'ROOT' || perms.length === 0) return;
     setRolePermSets((prev) => {
-      const next = { ...prev };
-      const current = new Set(next[roleName] || []);
+      const current = new Set(prev[roleName] || []);
       const allChecked = perms.every((p) => current.has(p.id));
-      if (allChecked) {
-        perms.forEach((p) => current.delete(p.id));
-      } else {
-        perms.forEach((p) => current.add(p.id));
-      }
-      next[roleName] = current;
-      markDirtyStatus(roleName, current, savedRolePermSets);
-      return next;
+      if (allChecked) perms.forEach((p) => current.delete(p.id));
+      else perms.forEach((p) => current.add(p.id));
+      return { ...prev, [roleName]: current };
     });
   };
 
@@ -394,41 +425,29 @@ export default function RolesPermissionsPage() {
         if (allHave) s.delete(permId);
         else s.add(permId);
         next[r.name] = s;
-        markDirtyStatus(r.name, s, savedRolePermSets);
       }
       return next;
     });
   };
 
-  const markViewDirtyStatus = React.useCallback(
-    (roleName: string, nextRoutes: string[], savedViews: Record<string, string[]>) => {
-      const orig = new Set(savedViews[roleName] || []);
-      const next = new Set(nextRoutes);
-      const changed =
-        orig.size !== next.size || Array.from(next).some((route) => !orig.has(route));
-      setDirtyViewRoles((prev) => {
-        const updated = new Set(prev);
-        if (changed) updated.add(roleName);
-        else updated.delete(roleName);
-        return updated;
-      });
-    },
-    [],
-  );
-
-  const setModulePermissionsForRole = (roleName: string, permIds: string[], enabled: boolean) => {
+  const setModulePermissionsForRole = (
+    roleName: string,
+    permIds: string[],
+    enabled: boolean,
+    autoEnableViewPath?: string,
+  ) => {
     if (roleName === 'ROOT' || permIds.length === 0) return;
     setRolePermSets((prev) => {
-      const next = { ...prev };
-      const current = new Set(next[roleName] || []);
+      const current = new Set(prev[roleName] || []);
       permIds.forEach((id) => {
         if (enabled) current.add(id);
         else current.delete(id);
       });
-      next[roleName] = current;
-      markDirtyStatus(roleName, current, savedRolePermSets);
-      return next;
+      return { ...prev, [roleName]: current };
     });
+    if (enabled && autoEnableViewPath) {
+      ensureViewEnabledForRole(roleName, autoEnableViewPath);
+    }
   };
 
   const setRolePermissionsAndViews = (
@@ -438,28 +457,61 @@ export default function RolesPermissionsPage() {
   ) => {
     if (roleName === 'ROOT') return;
     const dedupedViews = Array.from(new Set(views));
-    setRolePermSets((prev) => {
-      const next = { ...prev, [roleName]: new Set(permIds) };
-      markDirtyStatus(roleName, next[roleName], savedRolePermSets);
-      return next;
-    });
-    setRoleViewsMap((prev) => {
-      const next = { ...prev, [roleName]: dedupedViews };
-      markViewDirtyStatus(roleName, dedupedViews, savedRoleViewsMap);
-      return next;
-    });
+    setRolePermSets((prev) => ({ ...prev, [roleName]: new Set(permIds) }));
+    setRoleViewsMap((prev) => ({ ...prev, [roleName]: dedupedViews }));
   };
 
-  const toggleViewRouteForRole = (roleName: string, routePath: string) => {
+  const toggleViewRouteForRole = (
+    roleName: string,
+    routePath: string,
+    defaultPermIdsToEnable?: string[],
+  ) => {
     if (roleName === 'ROOT') return;
+    const baseViews = roleViewsMap[roleName] || ['/dashboard'];
+    const isTurningOn = !baseViews.includes(routePath);
     setRoleViewsMap((prev) => {
-      const current = new Set(prev[roleName] || []);
+      const current = new Set(prev[roleName] || ['/dashboard']);
       if (current.has(routePath)) current.delete(routePath);
       else current.add(routePath);
-      const updated = Array.from(current);
-      markViewDirtyStatus(roleName, updated, savedRoleViewsMap);
-      return { ...prev, [roleName]: updated };
+      return { ...prev, [roleName]: Array.from(current) };
     });
+    if (isTurningOn && defaultPermIdsToEnable && defaultPermIdsToEnable.length > 0) {
+      setRolePermSets((prev) => {
+        const current = new Set(prev[roleName] || []);
+        if (defaultPermIdsToEnable.some((id) => current.has(id))) return prev;
+        defaultPermIdsToEnable.forEach((id) => current.add(id));
+        return { ...prev, [roleName]: current };
+      });
+    }
+  };
+
+  const makeViewPublicFromStudio = async (routePath: string) => {
+    if (!routePath || routePath === '/dashboard/root/visibility') return;
+    try {
+      const nextList = visibilityList.some((v) => v?.key === routePath)
+        ? visibilityList.map((v) =>
+            v?.key === routePath ? { ...v, visibility: 'PUBLIC' } : v,
+          )
+        : [
+            ...visibilityList,
+            { key: routePath, label: routePath, section: 'Système', visibility: 'PUBLIC' },
+          ];
+      await fetchApi('/storefront-cms/sys-config/visibility', {
+        method: 'PUT',
+        body: JSON.stringify({ value: nextList }),
+      });
+      setVisibilityList(nextList);
+      const nextMap = { ...visibilityMap, [routePath]: 'PUBLIC' as const };
+      setVisibilityMap(nextMap);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('royal:visibility-updated', { detail: nextMap }));
+      }
+      setToastType('success');
+      setToastMsg(`Vue "${routePath}" passée en PUBLIC globalement.`);
+    } catch (err: any) {
+      setToastType('error');
+      setToastMsg(err?.message || 'Impossible de modifier la visibilité globale.');
+    }
   };
 
   const toggleViewSectionForRole = (
@@ -469,14 +521,12 @@ export default function RolesPermissionsPage() {
   ) => {
     if (roleName === 'ROOT') return;
     setRoleViewsMap((prev) => {
-      const current = new Set(prev[roleName] || []);
+      const current = new Set(prev[roleName] || ['/dashboard']);
       routePaths.forEach((path) => {
         if (enableAll) current.add(path);
         else current.delete(path);
       });
-      const updated = Array.from(current);
-      markViewDirtyStatus(roleName, updated, savedRoleViewsMap);
-      return { ...prev, [roleName]: updated };
+      return { ...prev, [roleName]: Array.from(current) };
     });
   };
 
@@ -1217,19 +1267,22 @@ export default function RolesPermissionsPage() {
           roleViews={roleViewsMap[selectedRoleObj.name] || ['/dashboard']}
           visibilityMap={visibilityMap}
           actionLabels={ACTION_FRENCH_TITLES}
-          onTogglePermission={(permId) => togglePermission(selectedRoleObj.name, permId)}
-          onSetModulePerms={(permIds, enabled) =>
-            setModulePermissionsForRole(selectedRoleObj.name, permIds, enabled)
+          onTogglePermission={(permId, autoView) =>
+            togglePermission(selectedRoleObj.name, permId, autoView)
+          }
+          onSetModulePerms={(permIds, enabled, autoView) =>
+            setModulePermissionsForRole(selectedRoleObj.name, permIds, enabled, autoView)
           }
           onSetRoleState={(permIds, views) =>
             setRolePermissionsAndViews(selectedRoleObj.name, permIds, views)
           }
-          onToggleViewRoute={(routePath) =>
-            toggleViewRouteForRole(selectedRoleObj.name, routePath)
+          onToggleViewRoute={(routePath, defaultPerms) =>
+            toggleViewRouteForRole(selectedRoleObj.name, routePath, defaultPerms)
           }
           onToggleViewSection={(paths, enableAll) =>
             toggleViewSectionForRole(selectedRoleObj.name, paths, enableAll)
           }
+          onMakeViewPublic={makeViewPublicFromStudio}
         />
       )}
 

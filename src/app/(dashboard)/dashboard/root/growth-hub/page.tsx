@@ -83,7 +83,7 @@ const DEFAULT_CFG: GrowthHubConfig = {
     qrTicketReferral: { enabled: false, rewardAmountTnd: 15, validityDays: 30 },
   },
   ux: {
-    miniCartDrawer: { enabled: true, freeShippingThresholdTnd: 150 },
+    miniCartDrawer: { enabled: true, freeShippingThresholdTnd: 499 },
     mobileTopSearch: { enabled: true, placeholder: 'Rechercher un article, SKU...' },
     recentlyViewedStrip: { enabled: true, maxItems: 4, title: 'Récemment consultés' },
     whatsappQuickOrder: {
@@ -97,7 +97,7 @@ const DEFAULT_CFG: GrowthHubConfig = {
     cmsSplitPreview: { enabled: true, defaultDevice: 'desktop' },
     stickyMobileAtcBar: { enabled: true, buttonLabel: 'Ajouter', quickOrderLabel: 'Commander' },
     quickViewModal: { enabled: true },
-    deliveryFeeEstimator: { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' },
+    deliveryFeeEstimator: { enabled: true, defaultFeeTnd: 8, freeThresholdTnd: 499, etaLabel: '24–48h' },
     backInStockAlert: { enabled: true, buttonLabel: 'Me prévenir dès le retour en stock', channel: 'whatsapp_or_email' },
     quickPrintShortcuts: { enabled: true, enableCtrlP: true },
     topbarAlertBadge: { enabled: true, lowStockThreshold: 10 },
@@ -1086,7 +1086,7 @@ export default function RootGrowthHubPage() {
                 compact
                 size="sm"
                 checked={cfg.ux.deliveryFeeEstimator?.enabled ?? true}
-                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' }), enabled: v } } }))}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { defaultFeeTnd: 8, freeThresholdTnd: 499, etaLabel: '24–48h' }), enabled: v } } }))}
               />
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
@@ -1095,8 +1095,8 @@ export default function RootGrowthHubPage() {
                 <input
                   type="number"
                   min={0}
-                  value={cfg.ux.deliveryFeeEstimator?.defaultFeeTnd ?? 7}
-                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, freeThresholdTnd: 150, etaLabel: '24–48h' }), defaultFeeTnd: Number(e.target.value) || 0 } } }))}
+                  value={cfg.ux.deliveryFeeEstimator?.defaultFeeTnd ?? 8}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, freeThresholdTnd: 499, etaLabel: '24–48h' }), defaultFeeTnd: Number(e.target.value) || 0 } } }))}
                   className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
                 />
               </div>
@@ -1105,8 +1105,8 @@ export default function RootGrowthHubPage() {
                 <input
                   type="number"
                   min={0}
-                  value={cfg.ux.deliveryFeeEstimator?.freeThresholdTnd ?? 150}
-                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, etaLabel: '24–48h' }), freeThresholdTnd: Number(e.target.value) || 0 } } }))}
+                  value={cfg.ux.deliveryFeeEstimator?.freeThresholdTnd ?? 499}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 8, etaLabel: '24–48h' }), freeThresholdTnd: Number(e.target.value) || 0 } } }))}
                   className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
                 />
               </div>
@@ -1115,7 +1115,7 @@ export default function RootGrowthHubPage() {
                 <input
                   type="text"
                   value={cfg.ux.deliveryFeeEstimator?.etaLabel ?? '24–48h'}
-                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150 }), etaLabel: e.target.value } } }))}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 8, freeThresholdTnd: 499 }), etaLabel: e.target.value } } }))}
                   className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
                 />
               </div>
@@ -1617,7 +1617,7 @@ export default function RootGrowthHubPage() {
                 compact
                 size="sm"
                 checked={cfg.ux.deliveryFeeEstimator?.enabled ?? true}
-                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { defaultFeeTnd: 7, freeThresholdTnd: 150, etaLabel: '24–48h' }), enabled: v } } }))}
+                onChange={(v) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { defaultFeeTnd: 8, freeThresholdTnd: 499, etaLabel: '24–48h' }), enabled: v } } }))}
               />
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
@@ -1626,8 +1626,8 @@ export default function RootGrowthHubPage() {
                 <input
                   type="number"
                   min={0}
-                  value={cfg.ux.deliveryFeeEstimator?.defaultFeeTnd ?? 7}
-                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, freeThresholdTnd: 150, etaLabel: '24–48h' }), defaultFeeTnd: Number(e.target.value) || 0 } } }))}
+                  value={cfg.ux.deliveryFeeEstimator?.defaultFeeTnd ?? 8}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, freeThresholdTnd: 499, etaLabel: '24–48h' }), defaultFeeTnd: Number(e.target.value) || 0 } } }))}
                   className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
                 />
               </div>
@@ -1636,8 +1636,8 @@ export default function RootGrowthHubPage() {
                 <input
                   type="number"
                   min={0}
-                  value={cfg.ux.deliveryFeeEstimator?.freeThresholdTnd ?? 150}
-                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, etaLabel: '24–48h' }), freeThresholdTnd: Number(e.target.value) || 0 } } }))}
+                  value={cfg.ux.deliveryFeeEstimator?.freeThresholdTnd ?? 499}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 8, etaLabel: '24–48h' }), freeThresholdTnd: Number(e.target.value) || 0 } } }))}
                   className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
                 />
               </div>
@@ -1646,7 +1646,7 @@ export default function RootGrowthHubPage() {
                 <input
                   type="text"
                   value={cfg.ux.deliveryFeeEstimator?.etaLabel ?? '24–48h'}
-                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 7, freeThresholdTnd: 150 }), etaLabel: e.target.value } } }))}
+                  onChange={(e) => setCfg((p) => ({ ...p, ux: { ...p.ux, deliveryFeeEstimator: { ...(p.ux.deliveryFeeEstimator || { enabled: true, defaultFeeTnd: 8, freeThresholdTnd: 499 }), etaLabel: e.target.value } } }))}
                   className="w-full rounded-xl border border-[#E6E1D6] px-2.5 py-2 text-xs"
                 />
               </div>

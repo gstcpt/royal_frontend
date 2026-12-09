@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useAuthStore } from '@/stores/auth.store';
 import { useI18nStore } from '@/stores/i18n.store';
+import { useRouteVisibility } from '@/providers/DashboardVisibilityProvider';
 import {
   Languages,
   Save,
@@ -45,10 +46,15 @@ interface TranslationItem {
 }
 
 export default function TranslationsManagerPage() {
-  const { user, hasRole, isInitialized } = useAuthStore();
+  const { user, hasRole, hasPermission, isInitialized } = useAuthStore();
   const { translations, updateTranslations } = useI18nStore();
+  const { isRouteVisible } = useRouteVisibility();
 
   const isRoot = user?.roles?.includes('ROOT') || hasRole('ROOT' as any);
+  const canAccessTranslations =
+    isRoot ||
+    (isRouteVisible('/dashboard/translations') &&
+      (hasPermission('settings.read') || hasPermission('translations.read')));
 
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
@@ -200,7 +206,7 @@ export default function TranslationsManagerPage() {
   };
 
   // Security gate
-  if (!isRoot) {
+  if (!canAccessTranslations) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white rounded-3xl border border-rose-200/80 shadow-xl p-8 text-center space-y-5">

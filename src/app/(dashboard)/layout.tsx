@@ -224,7 +224,7 @@ function DashboardLayoutInner({
 
     const loadVisibility = async () => {
       try {
-        const res = await fetch('/api/v1/storefront-cms/visibility-config');
+        const res = await fetch('/api/v1/storefront-cms/visibility-config', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
           const raw = json?.data?.value ?? json?.value ?? json?.data ?? json;
@@ -256,9 +256,14 @@ function DashboardLayoutInner({
         loadVisibility();
       }
     };
+    const handleVisFocus = () => {
+      loadVisibility();
+    };
     window.addEventListener('royal:visibility-updated', handleVisUpdate);
+    window.addEventListener('focus', handleVisFocus);
     return () => {
       window.removeEventListener('royal:visibility-updated', handleVisUpdate);
+      window.removeEventListener('focus', handleVisFocus);
       if (mediaQuery) {
         if (mediaQuery.removeEventListener) mediaQuery.removeEventListener('change', onMediaChange);
         else if ((mediaQuery as any).removeListener) (mediaQuery as any).removeListener(onMediaChange);
@@ -267,6 +272,20 @@ function DashboardLayoutInner({
   }, []);
 
   useEffect(() => {
+    const normalizeRoleViewsMap = (input: any): Record<string, string[]> | null => {
+      const unwrapped = input?.data?.value ?? input?.value ?? input;
+      if (!unwrapped || typeof unwrapped !== 'object' || Array.isArray(unwrapped)) {
+        return null;
+      }
+      const next: Record<string, string[]> = {};
+      for (const [k, v] of Object.entries(unwrapped)) {
+        if (Array.isArray(v)) {
+          next[k.toUpperCase()] = v.filter((item): item is string => typeof item === 'string');
+        }
+      }
+      return Object.keys(next).length > 0 ? next : null;
+    };
+
     const loadRoleViews = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('royal_token') : null;
@@ -274,9 +293,10 @@ function DashboardLayoutInner({
           setRoleViewsMap(null);
           return;
         }
-        const raw = await fetchApi<any>('/storefront-cms/role-views-config');
-        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-          setRoleViewsMap(raw as Record<string, string[]>);
+        const raw = await fetchApi<any>('/storefront-cms/role-views-config', { cache: 'no-store' });
+        const normalized = normalizeRoleViewsMap(raw);
+        if (normalized) {
+          setRoleViewsMap(normalized);
         }
       } catch {
         // Ignore network transient
@@ -290,12 +310,19 @@ function DashboardLayoutInner({
       } else {
         loadRoleViews();
       }
+      fetchMe();
+    };
+    const handleFocusRefresh = () => {
+      loadRoleViews();
+      fetchMe();
     };
     window.addEventListener('royal:role-views-updated', handleRoleViewsUpdate);
+    window.addEventListener('focus', handleFocusRefresh);
     return () => {
       window.removeEventListener('royal:role-views-updated', handleRoleViewsUpdate);
+      window.removeEventListener('focus', handleFocusRefresh);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, fetchMe]);
 
   const toggleSidebarCollapse = () => {
     setIsCollapsed((prev) => {
@@ -510,7 +537,9 @@ function DashboardLayoutInner({
     if (isRoot) return null;
     if (!roleViewsMap || userRoles.length === 0) return null;
     const matchedRoles = userRoles.filter((r) => Array.isArray(roleViewsMap[r.toUpperCase()]));
-    if (matchedRoles.length === 0) return null;
+    if (matchedRoles.length === 0) {
+      return new Set<string>(['/dashboard']);
+    }
     const allowedSet = new Set<string>();
     matchedRoles.forEach((r) => {
       (roleViewsMap[r.toUpperCase()] || []).forEach((route) => allowedSet.add(route));
@@ -923,46 +952,38 @@ function DashboardLayoutInner({
             { id: 'sys-delivery-rules', label: 'Règles Livraison & Transferts', href: '/dashboard/root/delivery-settings', icon: <Truck className="h-3.5 w-3.5" /> },
             { id: 'sys-pay', label: 'Modalités & Passerelles Paiement', href: '/dashboard/payment-methods', icon: <CreditCard className="h-3.5 w-3.5" /> },
             { id: 'sys-general', label: 'Paramètres généraux', href: '/dashboard/settings', icon: <Settings className="h-3.5 w-3.5" /> },
+            { id: 'sys-storage', label: 'Stockage Médias & CDN', href: '/dashboard/root/storage', icon: <HardDrive className="h-3.5 w-3.5" /> },
             ...(isRoot
               ? [
-                  { id: 'sys-storage', label: 'Stockage Médias & CDN', href: '/dashboard/root/storage', icon: <HardDrive className="h-3.5 w-3.5" />, rootOnly: true },
                   { id: 'sys-vis', label: 'Visibilité des vues', href: '/dashboard/root/visibility', icon: <Eye className="h-3.5 w-3.5" />, rootOnly: true },
                 ]
               : []),
           ],
         },
-        ...(isRoot
-          ? [
-              {
-                id: 'sys-ai',
-                label: 'Intelligence Artificielle (IA)',
-                href: '/dashboard/root/ai',
-                icon: <Sparkles className="h-4 w-4" />,
-                rootOnly: true,
-              },
-              {
-                id: 'sys-growth-hub',
-                label: 'Croissance, ERP & SEO',
-                href: '/dashboard/root/growth-hub',
-                icon: <Rocket className="h-4 w-4" />,
-                rootOnly: true,
-              },
-              {
-                id: 'sys-forms',
-                label: 'Formulaires Dynamiques',
-                href: '/dashboard/root/forms',
-                icon: <FileText className="h-4 w-4" />,
-                rootOnly: true,
-              },
-              {
-                id: 'sys-consent-popups',
-                label: 'Pop-up Accueil & Cookies',
-                href: '/dashboard/root/consent-popups',
-                icon: <ShieldCheck className="h-4 w-4" />,
-                rootOnly: true,
-              },
-            ]
-          : []),
+        {
+          id: 'sys-ai',
+          label: 'Intelligence Artificielle (IA)',
+          href: '/dashboard/root/ai',
+          icon: <Sparkles className="h-4 w-4" />,
+        },
+        {
+          id: 'sys-growth-hub',
+          label: 'Croissance, ERP & SEO',
+          href: '/dashboard/root/growth-hub',
+          icon: <Rocket className="h-4 w-4" />,
+        },
+        {
+          id: 'sys-forms',
+          label: 'Formulaires Dynamiques',
+          href: '/dashboard/root/forms',
+          icon: <FileText className="h-4 w-4" />,
+        },
+        {
+          id: 'sys-consent-popups',
+          label: 'Pop-up Accueil & Cookies',
+          href: '/dashboard/root/consent-popups',
+          icon: <ShieldCheck className="h-4 w-4" />,
+        },
         { id: 'sys-translations', label: 'Langues (FR / AR)', href: '/dashboard/translations', icon: <Globe className="h-4 w-4" /> },
         { id: 'sys-rbac', label: 'Rôles et permissions', href: '/dashboard/root/roles-permissions', icon: <Lock className="h-4 w-4" /> },
         { id: 'sys-audit', label: "Journal d'audit", href: '/dashboard/logs', icon: <Activity className="h-4 w-4" /> },

@@ -37,9 +37,13 @@ const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
 export default function TransferDetailPage() {
   const params = useParams();
   const id = String(params?.id || '');
-  const { hasAnyRole } = useAuthStore();
+  const { hasAnyRole, hasPermission } = useAuthStore();
 
-  const canDecideTransfer = hasAnyRole(['ROOT', 'SUPER_ADMIN', 'WEBSITE_MANAGER']);
+  const canDecideTransfer =
+    hasAnyRole(['ROOT', 'SUPER_ADMIN', 'WEBSITE_MANAGER']) ||
+    hasPermission('transfers.approve') ||
+    hasPermission('transfers.update') ||
+    hasPermission('inventory.manage');
 
   const [transfer, setTransfer] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);

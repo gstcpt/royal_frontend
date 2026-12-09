@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCompareStore } from '@/stores/compare.store';
 import { useWishlistStore } from '@/stores/wishlist.store';
@@ -13,7 +13,7 @@ import { formatCurrency, formatPriceAdjustment } from '@/lib/utils';
 import { fetchAllPaginated, fetchApi } from '@/lib/api';
 import { ProductMediaViewer } from '@/components/storefront/ProductMediaViewer';
 import { ProductCard, StorefrontProduct } from '@/components/storefront/ProductCard';
-import { QuickOrderModal } from '@/components/storefront/QuickOrderModal';
+import { TUNISIAN_GOVERNORATES } from '@/components/storefront/QuickOrderModal';
 import { ShareProductModal } from '@/components/storefront/ShareProductModal';
 import { trackMarketingEvent } from '@/components/storefront/MarketingPixelsTracker';
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
@@ -113,6 +113,7 @@ const CHAR_LABELS: Record<string, string> = {
 
 export default function ArticleDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const slug = params?.slug as string;
   const { config } = useCmsConfig();
   const { locale, t } = useI18nStore();
@@ -140,6 +141,15 @@ export default function ArticleDetailPage() {
   const [growthMarketing, setGrowthMarketing] = useState<any>(null);
   const [quickOrderDetails, setQuickOrderDetails] = useState<Record<string, string>>({ firstName: '', lastName: '', phone: '' });
   const [quickOrderFormError, setQuickOrderFormError] = useState('');
+  const [submittingQuickOrder, setSubmittingQuickOrder] = useState(false);
+  const [directDeliveryQuote, setDirectDeliveryQuote] = useState<{
+    companyId: string;
+    code: string;
+    name: string;
+    available: boolean;
+    feeTnd: number | null;
+    matchedBracketLabel?: string;
+  } | null>(null);
 
   useEffect(() => {
     fetchApi('/storefront-cms/public-growth-experiences')
@@ -186,7 +196,6 @@ export default function ArticleDetailPage() {
     };
   }, [product?.id, detailCfg.showRelatedProducts, detailCfg.extraRecommendedBlocks]);
   const [addedToCartToast, setAddedToCartToast] = useState(false);
-  const [isQuickOrderOpen, setIsQuickOrderOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   const [reviewsData, setReviewsData] = useState<{
@@ -228,6 +237,43 @@ export default function ArticleDetailPage() {
       fetchMyReactions();
     }
   }, [reactionsLoaded, fetchMyReactions]);
+
+  useEffect(() => {
+    if (!user) return;
+    setQuickOrderDetails((prev) => ({
+      ...prev,
+      firstName: prev.firstName || user.firstName || '',
+      lastName: prev.lastName || user.lastName || '',
+      phone: prev.phone || user.phone || '',
+      email: prev.email || user.email || '',
+    }));
+    let cancelled = false;
+    fetch('/api/v1/storefront-cms/my-profile', {
+      headers: getCartHeaders(true),
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        const p = json?.data || json;
+        if (!p) return;
+        const ship = p.shippingAddress;
+        setQuickOrderDetails((prev) => ({
+          ...prev,
+          firstName: prev.firstName || ship?.firstName || p.firstName || '',
+          lastName: prev.lastName || ship?.lastName || p.lastName || '',
+          phone: prev.phone || ship?.phone || p.phone || '',
+          email: prev.email || p.email || '',
+          state: prev.state || ship?.state || '',
+          city: prev.city || ship?.city || '',
+          street: prev.street || ship?.street || '',
+        }));
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     async function fetchProduct() {
@@ -338,6 +384,35 @@ export default function ArticleDetailPage() {
     };
   }, [product, selectedVariant]);
 
+  useEffect(() => {
+    if (!selectedVariant?.id) return;
+    let cancelled = false;
+    const destState = String(quickOrderDetails.state || '').trim() || 'Tunis';
+    const subtotalTnd = Number((activePrice * quantity).toFixed(3));
+    fetch('/api/v1/deliveries/calculate-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        destinationCountry: 'TN',
+        destinationState: destState,
+        items: [{ variantId: selectedVariant.id, quantity }],
+        subtotalTnd,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const data = json?.data || json;
+        const quotes = Array.isArray(data?.quotes) ? data.quotes : [];
+        const availableQuote = quotes.find((q: any) => q.available && q.feeTnd !== null) || null;
+        setDirectDeliveryQuote(availableQuote);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedVariant?.id, quantity, activePrice, quickOrderDetails.state]);
+
   if (loading) {
     return (
       <div className="py-24 w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
@@ -400,20 +475,233 @@ export default function ArticleDetailPage() {
     setTimeout(() => setAddedToCartToast(false), 3800);
   };
 
-  const handleStartQuickOrder = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submitDirectQuickOrder = async () => {
+    if (submittingQuickOrder) return;
     if (!selectedVariant?.id) {
       setQuickOrderFormError('Veuillez sélectionner une variante.');
       return;
     }
     for (const f of quickOrderFields) {
-      if (f.required && !String(quickOrderDetails[f.key] || '').trim()) {
+      const val = String(quickOrderDetails[f.key] || '').trim();
+      const emptyPhone = f.key === 'phone' && val === '+216';
+      if (f.required && (!val || emptyPhone)) {
         setQuickOrderFormError(`Le champ "${f.label}" est obligatoire.`);
         return;
       }
+      if (f.type === 'email' && val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+        setQuickOrderFormError(`Veuillez saisir une adresse e-mail valide pour "${f.label}".`);
+        return;
+      }
     }
+
+    setSubmittingQuickOrder(true);
     setQuickOrderFormError('');
-    setIsQuickOrderOpen(true);
+
+    try {
+      let chosenQuote = directDeliveryQuote;
+      const destState = String(quickOrderDetails.state || '').trim() || 'Tunis';
+      const subtotalTnd = Number((activePrice * quantity).toFixed(3));
+      if (!chosenQuote?.available || !chosenQuote.companyId) {
+        const qRes = await fetch('/api/v1/deliveries/calculate-quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            destinationCountry: 'TN',
+            destinationState: destState,
+            items: [{ variantId: selectedVariant.id, quantity }],
+            subtotalTnd,
+          }),
+        });
+        const qJson = await qRes.json().catch(() => null);
+        const qData = qJson?.data || qJson;
+        const quotes = Array.isArray(qData?.quotes) ? qData.quotes : [];
+        chosenQuote = quotes.find((q: any) => q.available && q.feeTnd !== null) || null;
+      }
+
+      if (!chosenQuote?.available || !chosenQuote.companyId) {
+        setQuickOrderFormError(
+          t('checkout.err_carrier_unavailable') ||
+            'Aucune société de livraison active disponible pour le moment.',
+        );
+        return;
+      }
+
+      const standardKeys = new Set([
+        'firstName',
+        'lastName',
+        'phone',
+        'email',
+        'state',
+        'city',
+        'street',
+        'postalCode',
+        'notes',
+      ]);
+      const extraFields: Record<string, string> = {};
+      for (const f of quickOrderFields) {
+        if (!standardKeys.has(f.key)) {
+          const v = String(quickOrderDetails[f.key] || '').trim();
+          if (v) extraFields[f.key] = v;
+        }
+      }
+
+      const firstName = String(quickOrderDetails.firstName || '').trim() || 'Client';
+      const lastName = String(quickOrderDetails.lastName || '').trim();
+      const phone = String(quickOrderDetails.phone || '').trim();
+      const email = String(quickOrderDetails.email || '').trim();
+      const street = String(quickOrderDetails.street || '').trim();
+      const city = String(quickOrderDetails.city || '').trim();
+      const notes = String(quickOrderDetails.notes || '').trim();
+
+      const payload = {
+        items: [{ variantId: selectedVariant.id, quantity }],
+        guestInfo: {
+          ...(email ? { email } : {}),
+          firstName,
+          lastName,
+          phone,
+          ...(Object.keys(extraFields).length > 0 ? { extraFields } : {}),
+        },
+        shippingAddress: {
+          firstName,
+          lastName,
+          phone,
+          street,
+          city,
+          state: destState,
+          country: 'TN',
+        },
+        paymentMethod: 'CASH_ON_DELIVERY',
+        deliveryCompanyId: chosenQuote.companyId,
+        deliveryMethod: chosenQuote.code,
+        notes: ['[Commande Directe Article]', notes].filter(Boolean).join(' ') || undefined,
+        marketingConsent:
+          typeof window !== 'undefined' && (window as any).__royalConsent?.categories?.marketing === true,
+      };
+
+      const res = await fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: getCartHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data?.data?.reference) {
+        const proofToken = data.data?.confirmationToken || '';
+        if (proofToken && typeof window !== 'undefined') {
+          try {
+            sessionStorage.setItem(`royal_order_token_${data.data.reference}`, proofToken);
+          } catch {
+            // ignore storage errors
+          }
+        }
+        trackMarketingEvent('Purchase', {
+          value: subtotalTnd,
+          transaction_id: data.data.reference,
+          content_ids: [product.id],
+        });
+        const confirmQuery = proofToken ? `?token=${encodeURIComponent(proofToken)}` : '';
+        router.push(`/order-confirmation/${data.data.reference}${confirmQuery}`);
+      } else {
+        const msg = Array.isArray(data?.message)
+          ? data.message.join(', ')
+          : data?.message || 'Impossible de valider votre commande pour le moment.';
+        setQuickOrderFormError(msg);
+      }
+    } catch {
+      setQuickOrderFormError('Erreur réseau lors de la validation de votre commande.');
+    } finally {
+      setSubmittingQuickOrder(false);
+    }
+  };
+
+  const handleStartQuickOrder = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await submitDirectQuickOrder();
+  };
+
+  const handleMobileStickyBuyClick = () => {
+    const missingRequired = quickOrderFields.some((f) => {
+      if (!f.required) return false;
+      const val = String(quickOrderDetails[f.key] || '').trim();
+      return !val || (f.key === 'phone' && val === '+216');
+    });
+    if (!missingRequired && selectedVariant?.id) {
+      void submitDirectQuickOrder();
+      return;
+    }
+    const formEl = document.getElementById('article-quick-order-form');
+    if (formEl) {
+      formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const firstInput = formEl.querySelector('input, select, textarea') as HTMLElement | null;
+      if (firstInput) firstInput.focus({ preventScroll: true });
+    }
+  };
+
+  const renderQuickOrderFieldControl = (
+    field: (typeof quickOrderFields)[number],
+    inputBgClass: string,
+    compact = false,
+  ) => {
+    const labelText = locale === 'ar' && field.labelAr ? field.labelAr : field.label;
+    const val = quickOrderDetails[field.key] || '';
+    const onChangeVal = (nextVal: string) =>
+      setQuickOrderDetails((previous) => ({ ...previous, [field.key]: nextVal }));
+
+    if (field.type === 'textarea') {
+      return (
+        <textarea
+          rows={2}
+          required={field.required}
+          placeholder={compact ? `${labelText}${field.required ? ' *' : ''}` : field.placeholder || ''}
+          value={val}
+          onChange={(e) => onChangeVal(e.target.value)}
+          className={`w-full rounded-lg border border-[#E6E1D6] ${inputBgClass} px-2.5 py-2 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)]`}
+        />
+      );
+    }
+
+    if (field.type === 'select' || field.key === 'state') {
+      const optionsList =
+        Array.isArray(field.options) && field.options.length > 0
+          ? field.options
+          : TUNISIAN_GOVERNORATES;
+      return (
+        <select
+          required={field.required}
+          value={val}
+          onChange={(e) => onChangeVal(e.target.value)}
+          className={`h-9 w-full rounded-lg border border-[#E6E1D6] ${inputBgClass} px-2.5 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)]`}
+        >
+          <option value="">{field.placeholder || 'Sélectionnez votre gouvernorat'}</option>
+          {optionsList.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    return (
+      <input
+        type={
+          field.type === 'number'
+            ? 'number'
+            : field.type === 'email'
+            ? 'email'
+            : field.type === 'tel'
+            ? 'tel'
+            : 'text'
+        }
+        required={field.required}
+        placeholder={compact ? `${labelText}${field.required ? ' *' : ''}` : field.placeholder || ''}
+        value={val}
+        onChange={(e) => onChangeVal(e.target.value)}
+        className={`h-9 w-full rounded-lg border border-[#E6E1D6] ${inputBgClass} px-2.5 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)]`}
+      />
+    );
   };
 
   const handleToggleWishlist = () => {
@@ -850,21 +1138,13 @@ export default function ArticleDetailPage() {
                   </div>
                 </div>
 
-                <form onSubmit={handleStartQuickOrder} className="space-y-2.5">
+                <form id="article-quick-order-form" onSubmit={handleStartQuickOrder} className="space-y-2.5">
                   {quickOrderFields.map((field) => {
                     const labelText = locale === 'ar' && field.labelAr ? field.labelAr : field.label;
-                    const val = quickOrderDetails[field.key] || '';
                     return (
                       <label key={field.key} className="block space-y-1 text-[11px] font-semibold text-slate-600">
                         <span>{labelText} {field.required ? '*' : ''}</span>
-                        <input
-                          type={field.type === 'email' ? 'email' : field.type === 'tel' ? 'tel' : 'text'}
-                          required={field.required}
-                          placeholder={field.placeholder || ''}
-                          value={val}
-                          onChange={(e) => setQuickOrderDetails((p) => ({ ...p, [field.key]: e.target.value }))}
-                          className="h-9 w-full rounded-lg border border-[#E6E1D6] bg-[#FCFBF8] px-2.5 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)]"
-                        />
+                        {renderQuickOrderFieldControl(field, 'bg-[#FCFBF8]')}
                       </label>
                     );
                   })}
@@ -878,11 +1158,32 @@ export default function ArticleDetailPage() {
                     </div>
                   </div>
 
+                  {directDeliveryQuote?.available && (
+                    <div className="flex items-center justify-between rounded-lg bg-[#FAF8F4] border border-[#ECE8E0] px-2.5 py-1.5 text-[11px]">
+                      <span className="font-semibold text-slate-600 truncate pr-2">{directDeliveryQuote.name}</span>
+                      <span className="font-mono font-bold text-[#1D232E] shrink-0">
+                        {Number(directDeliveryQuote.feeTnd || 0) === 0
+                          ? 'Gratuite'
+                          : formatCurrency(Number(directDeliveryQuote.feeTnd), 'TND')}
+                      </span>
+                    </div>
+                  )}
+
                   {quickOrderFormError && (
                     <p role="alert" className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">{quickOrderFormError}</p>
                   )}
-                  <button type="submit" className="h-10 w-full rounded-xl bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-bold uppercase tracking-wider transition cursor-pointer">
-                    {locale === 'ar' ? 'اشترِ الآن' : t('actions.buy')}
+                  <button
+                    type="submit"
+                    disabled={submittingQuickOrder}
+                    className="h-10 w-full rounded-xl bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] disabled:opacity-60 text-[var(--royal-primary-text)] text-xs font-bold uppercase tracking-wider transition cursor-pointer"
+                  >
+                    {submittingQuickOrder
+                      ? locale === 'ar'
+                        ? 'جاري تأكيد الطلب...'
+                        : 'Confirmation...'
+                      : locale === 'ar'
+                      ? 'اشترِ الآن'
+                      : t('actions.buy')}
                   </button>
                   <button type="button" onClick={handleAddToCart} className="h-9 w-full rounded-xl border border-[#E6E1D6] bg-white hover:border-[var(--royal-primary)] text-xs font-bold text-[#1D232E] transition cursor-pointer">
                     {locale === 'ar' ? 'أضف إلى السلة' : t('product.add_to_cart')}
@@ -957,7 +1258,7 @@ export default function ArticleDetailPage() {
                   {variantSelector}
                 </div>
 
-                <form onSubmit={handleStartQuickOrder} className="space-y-3 bg-[#FCFBF8] rounded-2xl border border-[#ECE8E0] p-4">
+                <form id="article-quick-order-form" onSubmit={handleStartQuickOrder} className="space-y-3 bg-[#FCFBF8] rounded-2xl border border-[#ECE8E0] p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#1D232E]">Commande Express</span>
                     <div className="flex items-center gap-1.5">
@@ -968,27 +1269,40 @@ export default function ArticleDetailPage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {quickOrderFields.map((field) => {
-                      const labelText = locale === 'ar' && field.labelAr ? field.labelAr : field.label;
                       const colCls = field.width === 'half' ? '' : 'sm:col-span-2';
                       return (
-                        <input
-                          key={field.key}
-                          type={field.type === 'email' ? 'email' : field.type === 'tel' ? 'tel' : 'text'}
-                          required={field.required}
-                          placeholder={`${labelText}${field.required ? ' *' : ''}`}
-                          value={quickOrderDetails[field.key] || ''}
-                          onChange={(e) => setQuickOrderDetails((p) => ({ ...p, [field.key]: e.target.value }))}
-                          className={`h-9 w-full rounded-lg border border-[#E6E1D6] bg-white px-3 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)] ${colCls}`}
-                        />
+                        <div key={field.key} className={colCls}>
+                          {renderQuickOrderFieldControl(field, 'bg-white', true)}
+                        </div>
                       );
                     })}
                   </div>
+                  {directDeliveryQuote?.available && (
+                    <div className="flex items-center justify-between rounded-lg bg-white border border-[#ECE8E0] px-3 py-1.5 text-[11px]">
+                      <span className="font-semibold text-slate-600 truncate pr-2">Livraison : {directDeliveryQuote.name}</span>
+                      <span className="font-mono font-bold text-[#1D232E] shrink-0">
+                        {Number(directDeliveryQuote.feeTnd || 0) === 0
+                          ? 'Gratuite'
+                          : formatCurrency(Number(directDeliveryQuote.feeTnd), 'TND')}
+                      </span>
+                    </div>
+                  )}
                   {quickOrderFormError && (
                     <p role="alert" className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">{quickOrderFormError}</p>
                   )}
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <button type="submit" className="h-10 flex-1 rounded-xl bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-bold uppercase tracking-wider transition cursor-pointer">
-                      {locale === 'ar' ? 'اشترِ الآن' : t('actions.buy')}
+                    <button
+                      type="submit"
+                      disabled={submittingQuickOrder}
+                      className="h-10 flex-1 rounded-xl bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] disabled:opacity-60 text-[var(--royal-primary-text)] text-xs font-bold uppercase tracking-wider transition cursor-pointer"
+                    >
+                      {submittingQuickOrder
+                        ? locale === 'ar'
+                          ? 'جاري تأكيد الطلب...'
+                          : 'Confirmation...'
+                        : locale === 'ar'
+                        ? 'اشترِ الآن'
+                        : t('actions.buy')}
                     </button>
                     <button type="button" onClick={handleAddToCart} className="h-10 rounded-xl border border-[#E6E1D6] bg-white hover:border-[var(--royal-primary)] px-4 text-xs font-bold text-[#1D232E] transition cursor-pointer">
                       {locale === 'ar' ? 'أضف إلى السلة' : t('product.add_to_cart')}
@@ -1262,12 +1576,11 @@ export default function ArticleDetailPage() {
               </span>
             </div>
 
-            <form onSubmit={handleStartQuickOrder} className="space-y-3">
+            <form id="article-quick-order-form" onSubmit={handleStartQuickOrder} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {quickOrderFields.map((field) => {
                   const labelText = locale === 'ar' && field.labelAr ? field.labelAr : field.label;
                   const colCls = field.width === 'half' ? '' : 'sm:col-span-2';
-                  const val = quickOrderDetails[field.key] || '';
                   return (
                     <label
                       key={field.key}
@@ -1276,43 +1589,7 @@ export default function ArticleDetailPage() {
                       <span>
                         {labelText} {field.required ? '*' : ''}
                       </span>
-                      {field.type === 'textarea' ? (
-                        <textarea
-                          rows={2}
-                          required={field.required}
-                          placeholder={field.placeholder || ''}
-                          value={val}
-                          onChange={(event) =>
-                            setQuickOrderDetails((previous) => ({
-                              ...previous,
-                              [field.key]: event.target.value,
-                            }))
-                          }
-                          className="w-full rounded-lg border border-[#E6E1D6] bg-white px-2.5 py-2 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)]"
-                        />
-                      ) : (
-                        <input
-                          type={
-                            field.type === 'number'
-                              ? 'number'
-                              : field.type === 'email'
-                              ? 'email'
-                              : field.type === 'tel'
-                              ? 'tel'
-                              : 'text'
-                          }
-                          required={field.required}
-                          placeholder={field.placeholder || ''}
-                          value={val}
-                          onChange={(event) =>
-                            setQuickOrderDetails((previous) => ({
-                              ...previous,
-                              [field.key]: event.target.value,
-                            }))
-                          }
-                          className="h-9 w-full rounded-lg border border-[#E6E1D6] bg-white px-2.5 text-xs text-[#1D232E] outline-none focus:border-[var(--royal-primary)]"
-                        />
-                      )}
+                      {renderQuickOrderFieldControl(field, 'bg-white')}
                     </label>
                   );
                 })}
@@ -1367,9 +1644,16 @@ export default function ArticleDetailPage() {
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="submit"
-                  className="h-10 flex-1 rounded-xl bg-[var(--royal-primary)] px-4 text-xs font-bold uppercase tracking-wider text-[var(--royal-primary-text)] shadow-xs hover:bg-[var(--royal-primary-hover)] transition cursor-pointer"
+                  disabled={submittingQuickOrder}
+                  className="h-10 flex-1 rounded-xl bg-[var(--royal-primary)] px-4 text-xs font-bold uppercase tracking-wider text-[var(--royal-primary-text)] shadow-xs hover:bg-[var(--royal-primary-hover)] disabled:opacity-60 transition cursor-pointer"
                 >
-                  {locale === 'ar' ? 'اشترِ الآن' : t('actions.buy')}
+                  {submittingQuickOrder
+                    ? locale === 'ar'
+                      ? 'جاري تأكيد الطلب...'
+                      : 'Confirmation...'
+                    : locale === 'ar'
+                    ? 'اشترِ الآن'
+                    : t('actions.buy')}
                 </button>
                 <button
                   type="button"
@@ -1891,39 +2175,6 @@ export default function ArticleDetailPage() {
       </div>
       {product && (
         <>
-          <QuickOrderModal
-            isOpen={isQuickOrderOpen}
-            onClose={() => setIsQuickOrderOpen(false)}
-            product={{
-              id: product.id,
-              sku: product.sku,
-              name: product.name,
-              slug: product.slug,
-              shortDescription: product.shortDescription,
-              description: product.description,
-              sellingPrice: Number(product.sellingPrice),
-              discountPrice: product.discountPrice ? Number(product.discountPrice) : null,
-              discountPercentage: product.discountPercentage,
-              primaryImage:
-                product.images?.find((im) => im.isPrimary)?.url || product.images?.[0]?.url || '',
-              images: product.images?.map((im) => im.url) || [],
-              category: product.category ? { name: product.category.name, slug: product.category.slug } : null,
-              brand: product.brand ? { name: product.brand.name, slug: product.brand.slug } : null,
-              variants: (product.variants || []).map((v) => ({
-                id: v.id,
-                sku: v.sku,
-                name: v.name,
-                imageUrl: v.imageUrl || undefined,
-                stockQuantity: (v as any).stockQuantity,
-                priceAdjustment: v.priceAdjustment ?? undefined,
-                sellingPrice: v.sellingPrice ? Number(v.sellingPrice) : undefined,
-                attributesJson: v.attributesJson || v.attributes || null,
-              })),
-            }}
-            initialVariantId={selectedVariantId}
-            initialQuantity={quantity}
-            initialGuestInfo={quickOrderDetails}
-          />
           <ShareProductModal
             isOpen={isShareModalOpen}
             onClose={() => setIsShareModalOpen(false)}
@@ -2063,11 +2314,16 @@ export default function ArticleDetailPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsQuickOrderOpen(true)}
-                  className="px-4 py-2.5 rounded-full bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] text-[var(--royal-primary-text)] text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  disabled={submittingQuickOrder}
+                  onClick={handleMobileStickyBuyClick}
+                  className="px-4 py-2.5 rounded-full bg-[var(--royal-primary)] hover:bg-[var(--royal-primary-hover)] disabled:opacity-60 text-[var(--royal-primary-text)] text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>{ux.stickyMobileAtcBar?.quickOrderLabel || t('actions.buy')}</span>
+                  <span>
+                    {submittingQuickOrder
+                      ? '...'
+                      : ux.stickyMobileAtcBar?.quickOrderLabel || t('actions.buy')}
+                  </span>
                 </button>
               </div>
             </div>
