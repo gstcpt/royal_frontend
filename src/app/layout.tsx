@@ -10,7 +10,13 @@ import { fetchServerSeoSnapshot } from '@/lib/seo-server';
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await fetchServerSeoSnapshot();
   const baseOrigin = seo.canonicalBaseUrl;
-  const ogImage = seo.logoUrl.startsWith('http') ? seo.logoUrl : `${baseOrigin}${seo.logoUrl.startsWith('/') ? '' : '/'}${seo.logoUrl}`;
+  const ver = '20261210';
+  const withVersion = (u: string) => (u.includes('?') ? u : `${u}?v=${ver}`);
+  const ogImage = seo.logoUrl.startsWith('http')
+    ? seo.logoUrl
+    : `${baseOrigin}${seo.logoUrl.startsWith('/') ? '' : '/'}${withVersion(seo.logoUrl)}`;
+  const faviconHref = withVersion(seo.faviconUrl || '/icon.png');
+  const shortcutHref = withVersion('/favicon.ico');
 
   return {
     metadataBase: new URL(baseOrigin),
@@ -24,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
       index: seo.robotsIndex,
       follow: seo.robotsIndex,
     },
-    manifest: '/manifest.webmanifest',
+    manifest: `/manifest.webmanifest?v=${ver}`,
     verification: {
       google: seo.googleSiteVerification,
       ...(seo.facebookDomainVerification
@@ -57,11 +63,11 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     icons: {
       icon: [
-        { url: seo.faviconUrl || '/icon.png', type: 'image/png', sizes: '256x256' },
-        { url: '/favicon.ico', sizes: 'any' },
+        { url: faviconHref, type: 'image/png', sizes: '256x256' },
+        { url: shortcutHref, sizes: 'any' },
       ],
-      shortcut: '/favicon.ico',
-      apple: seo.faviconUrl || '/icon.png',
+      shortcut: shortcutHref,
+      apple: faviconHref,
     },
   };
 }
