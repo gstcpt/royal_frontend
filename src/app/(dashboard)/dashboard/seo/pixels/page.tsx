@@ -323,8 +323,13 @@ export default function MarketingPixelsSeoPage() {
   };
 
   const handleTestPixel = async () => {
+    const testPageEventId = `royal_test_pv_${Date.now().toString(36)}`;
     ensureMarketingPixelsInitialized(form);
-    trackMarketingEvent('PageView', { page_path: '/test-pixel-event' });
+    trackMarketingEvent('PageView', {
+      page_path: '/test-pixel-event',
+      eventId: testPageEventId,
+      skipCapi: true,
+    });
     trackMarketingEvent('AddToCart', {
       value: 199,
       currency: 'TND',
@@ -344,7 +349,7 @@ export default function MarketingPixelsSeoPage() {
       try {
         const res = await fetchApi('/storefront-cms/marketing-pixels/capi-test', {
           method: 'POST',
-          body: JSON.stringify({ config: form }),
+          body: JSON.stringify({ config: form, eventId: testPageEventId }),
         });
         const r = res?.data || res;
         if (r?.sent) {
@@ -1076,7 +1081,7 @@ export default function MarketingPixelsSeoPage() {
               </div>
               <div className="px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6] flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-[#1D232E] truncate">
-                  Purchase — Commande Validée
+                  Purchase — Vente Confirmée (CAPI Serveur sur CMD CONFIRMED)
                 </span>
                 <Toggle
                   compact

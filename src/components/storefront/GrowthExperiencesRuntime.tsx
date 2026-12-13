@@ -77,20 +77,25 @@ export function GrowthExperiencesRuntime() {
           }
         }
 
-        // Optional analytics and marketing stay disabled until a valid consent record exists.
+        // Optional analytics and marketing stay disabled until a valid consent record exists,
+        // UNLESS ROOT disabled the consent banner (or pixel blocking): then no prompt can ever
+        // be shown, so trackers are implicitly granted (otherwise Meta Pixel/CAPI never fire).
+        const bannerOff =
+          consentSettings?.enabled === false ||
+          consentSettings?.functions?.blockPixelsUntilConsent === false;
         const deniedConsent = {
-          decision: 'UNDECIDED',
+          decision: bannerOff ? 'IMPLICIT_BANNER_DISABLED' : 'UNDECIDED',
           categories: {
             essential: true,
-            analytics: false,
-            marketing: false,
-            personalization: false,
+            analytics: bannerOff && consentSettings?.functions?.analyticsEnabled !== false,
+            marketing: bannerOff && consentSettings?.functions?.marketingPixelsEnabled !== false,
+            personalization: bannerOff && consentSettings?.functions?.personalizationEnabled !== false,
           },
           savedAt: 0,
         };
         let consent = deniedConsent;
         let needsPrompt = true;
-        const savedRaw = safeGetStorage(CONSENT_STORAGE_KEY);
+        const savedRaw = bannerOff ? null : safeGetStorage(CONSENT_STORAGE_KEY);
         if (savedRaw) {
           try {
             const parsed = JSON.parse(savedRaw);

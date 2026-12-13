@@ -586,7 +586,7 @@ export default function DashboardArticlesPage() {
       brandId: product.brand?.id || brands[0]?.id || '',
       shortDescription: product.shortDescription || '',
       description: product.description || '',
-      basePrice: product.basePrice || Number(product.sellingPrice) * 0.6 || 0,
+      basePrice: product.basePrice ? Number(product.basePrice) : 0,
       sellingPrice: Number(product.sellingPrice) || 0,
       discountPrice: product.discountPrice ? Number(product.discountPrice) : 0,
       promoStartDate: product.promoStartDate || '',
@@ -844,7 +844,7 @@ export default function DashboardArticlesPage() {
       brandId: formData.brandId || undefined,
       shortDescription: formData.shortDescription?.trim() || undefined,
       description: formData.description?.trim() || undefined,
-      basePrice: Number(formData.basePrice) || Number(formData.sellingPrice) * 0.6,
+      basePrice: formData.basePrice ? Number(formData.basePrice) : 0,
       sellingPrice: Number(formData.sellingPrice),
       discountPrice: Number(formData.discountPrice) > 0 ? Number(formData.discountPrice) : undefined,
       taxRate: Number(formData.taxRate) || 0.19,
@@ -2435,15 +2435,16 @@ export default function DashboardArticlesPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
-                    label="Coût de Base / Prix d’Achat Fournisseur (TND)"
+                    label="Coût de Base / Prix d’Achat Fournisseur (TND — Optionnel)"
                     type="number"
                     step="0.001"
                     min="0"
+                    placeholder="Ex: 120.000 (laisser vide si non suivi)"
                     value={formData.basePrice || ''}
                     onChange={(e) =>
                       setFormData({ ...formData, basePrice: parseFloat(e.target.value) || 0 })
                     }
-                    helperText="Utilisé pour le calcul de rentabilité"
+                    helperText="Optionnel — utilisé uniquement pour le calcul de marge interne"
                   />
 
                   <Select
@@ -2464,18 +2465,24 @@ export default function DashboardArticlesPage() {
                 <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
                   <span className="text-neutral-500">Marge brute unitaire estimée :</span>
                   <span className="font-bold text-neutral-900 font-heading">
-                    {formatTndCurrency(
-                      Math.max(0, formData.sellingPrice - formData.basePrice)
-                    )}{' '}
-                    (
-                    {formData.sellingPrice > 0
-                      ? Math.round(
-                          ((formData.sellingPrice - formData.basePrice) /
-                            formData.sellingPrice) *
-                            100
-                        )
-                      : 0}
-                    %)
+                    {formData.basePrice > 0 ? (
+                      <>
+                        {formatTndCurrency(
+                          Math.max(0, formData.sellingPrice - formData.basePrice)
+                        )}{' '}
+                        (
+                        {formData.sellingPrice > 0
+                          ? Math.round(
+                              ((formData.sellingPrice - formData.basePrice) /
+                                formData.sellingPrice) *
+                                100
+                            )
+                          : 0}
+                        %)
+                      </>
+                    ) : (
+                      <span className="text-neutral-500 font-medium">Coût d’achat non renseigné (optionnel)</span>
+                    )}
                   </span>
                 </div>
               </div>

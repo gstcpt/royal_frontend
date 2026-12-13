@@ -38,9 +38,14 @@ export async function generateMetadata({
   const baseOrigin = seo.canonicalBaseUrl;
   const currency = String(seo.pixelsConfig?.metaCatalogCurrency || 'TND').toUpperCase();
   const primaryVar = Array.isArray(product.variants) ? product.variants[0] : null;
-  const basePrice = Number(primaryVar?.sellingPrice ?? product.basePrice ?? 0);
-  const promoPrice = primaryVar?.promoPrice ? Number(primaryVar.promoPrice) : (product.promoPrice ? Number(product.promoPrice) : 0);
-  const activePrice = promoPrice > 0 && promoPrice < basePrice ? promoPrice : basePrice;
+  const regularPrice = Number(primaryVar?.sellingPrice || product.sellingPrice || 0);
+  const promoPrice =
+    product.discountPrice != null
+      ? Number(product.discountPrice)
+      : primaryVar?.promoPrice
+        ? Number(primaryVar.promoPrice)
+        : 0;
+  const activePrice = promoPrice > 0 && promoPrice < regularPrice ? promoPrice : regularPrice;
 
   const totalStock = Array.isArray(product.variants)
     ? product.variants.reduce(
@@ -108,9 +113,15 @@ export default async function ArticleDetailLayout({
   if (product) {
     const baseOrigin = seo.canonicalBaseUrl;
     const currency = String(seo.pixelsConfig?.metaCatalogCurrency || 'TND').toUpperCase();
-    const basePrice = Number(product.basePrice || 0);
-    const promoPrice = product.promoPrice ? Number(product.promoPrice) : 0;
-    const activePrice = promoPrice > 0 && promoPrice < basePrice ? promoPrice : basePrice;
+    const primaryVar = Array.isArray(product.variants) ? product.variants[0] : null;
+    const regularPrice = Number(primaryVar?.sellingPrice || product.sellingPrice || 0);
+    const promoPrice =
+      product.discountPrice != null
+        ? Number(product.discountPrice)
+        : primaryVar?.promoPrice
+          ? Number(primaryVar.promoPrice)
+          : 0;
+    const activePrice = promoPrice > 0 && promoPrice < regularPrice ? promoPrice : regularPrice;
 
     const totalStock = Array.isArray(product.variants)
       ? product.variants.reduce(

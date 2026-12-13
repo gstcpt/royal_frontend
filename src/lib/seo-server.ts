@@ -11,6 +11,7 @@ export interface ServerSeoSnapshot {
   seoKeywords: string;
   canonicalBaseUrl: string;
   robotsIndex: boolean;
+  consentBannerBlocking: boolean;
   pixelsConfig?: Record<string, any>;
 }
 
@@ -79,12 +80,13 @@ const DEFAULT_SEO_SNAPSHOT: ServerSeoSnapshot = {
   seoKeywords: 'électroménager tunisie, cuisine tunisie, airfryer, robot pétrin, royal tunisie',
   canonicalBaseUrl: 'https://royalelectro.tn',
   robotsIndex: true,
+  consentBannerBlocking: false,
 };
 
 export async function fetchServerSeoSnapshot(): Promise<ServerSeoSnapshot> {
   const apiBase = resolveServerApiBase();
   try {
-    const [pixRes, cfgRes] = await Promise.all([
+    const [pixRes, cfgRes, growthRes] = await Promise.all([
       fetch(`${apiBase}/storefront-cms/public-marketing-pixels`, {
         next: { revalidate: 30 },
         signal: AbortSignal.timeout(1500),
@@ -93,12 +95,21 @@ export async function fetchServerSeoSnapshot(): Promise<ServerSeoSnapshot> {
         next: { revalidate: 30 },
         signal: AbortSignal.timeout(1500),
       }).catch(() => null),
+      fetch(`${apiBase}/storefront-cms/public-growth-experiences`, {
+        next: { revalidate: 30 },
+        signal: AbortSignal.timeout(1500),
+      }).catch(() => null),
     ]);
 
     const pixJson = pixRes?.ok ? await pixRes.json().catch(() => null) : null;
     const cfgJson = cfgRes?.ok ? await cfgRes.json().catch(() => null) : null;
+    const growthJson = growthRes?.ok ? await growthRes.json().catch(() => null) : null;
     const pix = pixJson?.data || pixJson || {};
     const cfg = cfgJson?.data || cfgJson || {};
+    const growth = growthJson?.data || growthJson || {};
+    const consent = growth?.consentSettings || {};
+    const consentBannerBlocking =
+      consent?.enabled === true && consent?.functions?.blockPixelsUntilConsent !== false;
     const identity = cfg?.identity || {};
 
     const rawFbVerify = String(pix.facebookDomainVerification || '').trim();
@@ -118,6 +129,7 @@ export async function fetchServerSeoSnapshot(): Promise<ServerSeoSnapshot> {
       seoKeywords: String(pix.seoKeywords || '').trim() || DEFAULT_SEO_SNAPSHOT.seoKeywords,
       canonicalBaseUrl: resolveCanonicalOrigin(pix.canonicalBaseUrl),
       robotsIndex: pix.robotsIndex !== false,
+      consentBannerBlocking,
       pixelsConfig: pix && typeof pix === 'object' ? pix : undefined,
     };
   } catch {

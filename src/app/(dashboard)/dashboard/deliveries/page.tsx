@@ -115,9 +115,13 @@ export default function DeliveriesPage() {
         setFormCarrier((prev) => (prev === 'Flotte Interne Royal' ? companiesList[0].name : prev));
       }
 
-      const cfgList = Array.isArray(cfgRes?.value || cfgRes?.data?.value)
+      const cfgList: DeliveryItem[] = Array.isArray(cfgRes?.value || cfgRes?.data?.value)
         ? cfgRes?.value || cfgRes?.data?.value
         : [];
+      const cfgByTrack = new Map<string, DeliveryItem>();
+      cfgList.forEach((c) => {
+        if (c?.trackingNumber) cfgByTrack.set(c.trackingNumber, c);
+      });
       const dbMapped: DeliveryItem[] = (Array.isArray(slipsRes) ? slipsRes : []).map((d: any) => {
         const addr = d.order?.shippingAddressJson || {};
         const cust = d.order?.customer;
@@ -125,9 +129,19 @@ export default function DeliveriesPage() {
           ? `${cust.firstName || ''} ${cust.lastName || ''}`.trim()
           : d.order?.guestName || 'Client Royal';
         const cPhone = cust?.phone || d.order?.guestPhone || addr?.phone || '+216';
+        const trackNum = d.trackingNumber || d.reference || `BL-${d.id.slice(-6)}`;
+        const cfgMatch = cfgByTrack.get(trackNum);
+        const orderItems = Array.isArray(d.order?.items)
+          ? d.order.items.map((it: any) => ({
+              variantId: it.variantId || undefined,
+              name: it.productName || 'Article Royal',
+              sku: it.sku || 'SKU',
+              quantity: Math.max(1, Number(it.quantity || 1)),
+            }))
+          : [];
         return {
           id: d.id,
-          trackingNumber: d.trackingNumber || d.reference || `BL-${d.id.slice(-6)}`,
+          trackingNumber: trackNum,
           orderReference: d.order?.reference ? `#${d.order.reference}` : '#CMD',
           customerName: cName,
           customerPhone: cPhone,
@@ -140,16 +154,16 @@ export default function DeliveriesPage() {
               ? 'DELIVERED'
               : d.status === 'IN_TRANSIT' || d.status === 'OUT_FOR_DELIVERY'
                 ? 'IN_TRANSIT'
-                : d.status === 'FAILED' || d.status === 'RETURNED'
+                : d.status === 'FAILED' || d.status === 'RETURNED' || d.status === 'CANCELLED'
                   ? 'FAILED_RETURN'
                   : 'PREPARING',
           codAmountTnd: Number(d.order?.totalAmount ?? d.shippingCost ?? 0),
-          isCodCollected: d.status === 'DELIVERED',
-          packageCount: 1,
+          isCodCollected: d.status === 'DELIVERED' || Boolean(cfgMatch?.isCodCollected),
+          packageCount: cfgMatch?.packageCount || 1,
           createdAt: d.createdAt || new Date().toISOString(),
           estimatedDeliveryDate: d.estimatedDate || new Date().toISOString().slice(0, 10),
-          deliveredAt: d.deliveredAt || null,
-          items: [],
+          deliveredAt: d.deliveredAt || cfgMatch?.deliveredAt || null,
+          items: orderItems.length > 0 ? orderItems : cfgMatch?.items || [],
         };
       });
 

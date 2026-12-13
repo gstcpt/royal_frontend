@@ -30,6 +30,10 @@ export interface StockOutItem {
   destinationType: 'CUSTOMER_DELIVERY' | 'INTER_WAREHOUSE_TRANSFER' | 'DAMAGED_SCRAP';
   destinationReference: string;
   destinationRecipient: string;
+  destinationPhone?: string;
+  destinationAddress?: string;
+  destinationCity?: string;
+  customerEmail?: string;
   status: 'PICKING' | 'PACKED' | 'DISPATCHED' | 'CANCELLED';
   operatorName: string;
   totalPieces: number;
@@ -777,6 +781,13 @@ export default function StockOutPage() {
                 </span>
                 <div className="font-bold text-neutral-900">{selectedStockOut.destinationRecipient}</div>
                 <div className="text-neutral-500">Réf : {selectedStockOut.destinationReference}</div>
+                {(selectedStockOut.destinationPhone || selectedStockOut.destinationAddress) && (
+                  <div className="text-neutral-600 mt-0.5">
+                    {[selectedStockOut.destinationPhone, selectedStockOut.destinationAddress, selectedStockOut.destinationCity]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </div>
+                )}
               </div>
               <div>
                 <span className="text-[10px] font-bold text-neutral-400 uppercase block mb-1">

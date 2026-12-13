@@ -41,13 +41,15 @@ export interface InvoiceItem {
   invoiceNumber: string; // ex: FACT-2026-001
   orderReference: string; // ex: #CMD-2026-402
   customerName: string;
+  customerPhone?: string;
+  customerEmail?: string;
   customerType: 'INDIVIDUAL' | 'COMPANY';
   customerTaxId?: string; // Matricule fiscal
   customerCin?: string; // CIN
   customerAddress: string;
   customerCity: string;
   type: 'STANDARD' | 'CREDIT_NOTE' | 'PROFORMA';
-  status: 'PAID' | 'UNPAID' | 'PARTIAL' | 'OVERDUE';
+  status: 'PAID' | 'UNPAID' | 'PARTIAL' | 'OVERDUE' | 'CANCELLED';
   warehouseId?: string;
   stockApplied?: boolean;
   totalHt: number;
@@ -394,6 +396,13 @@ export default function InvoicesPage() {
             </span>
           );
         }
+        if (row.status === 'CANCELLED') {
+          return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+              Annulée
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-700 border border-neutral-200">
             En Attente
@@ -721,6 +730,11 @@ export default function InvoicesPage() {
                 </div>
                 <div className="text-neutral-600">{selectedInvoice.customerAddress}</div>
                 <div className="text-neutral-600">{selectedInvoice.customerCity}</div>
+                {(selectedInvoice.customerPhone || selectedInvoice.customerEmail) && (
+                  <div className="text-neutral-600 font-mono mt-0.5">
+                    {[selectedInvoice.customerPhone, selectedInvoice.customerEmail].filter(Boolean).join(' • ')}
+                  </div>
+                )}
                 {selectedInvoice.customerTaxId && (
                   <div className="font-mono text-neutral-700 mt-1">
                     MF Client : {selectedInvoice.customerTaxId}

@@ -85,7 +85,10 @@ export default async function RootLayout({
           <PwaRegistrar />
           <NextChunkRecovery />
           <Suspense fallback={null}>
-            <MarketingPixelsTracker initialConfig={seo.pixelsConfig} />
+            <MarketingPixelsTracker
+              initialConfig={seo.pixelsConfig}
+              consentBannerBlocking={seo.consentBannerBlocking}
+            />
           </Suspense>
           {children}
         </CmsConfigProvider>

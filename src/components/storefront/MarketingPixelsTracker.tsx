@@ -38,9 +38,21 @@ export interface MarketingPixelsConfig {
 
 type ConsentCategory = 'analytics' | 'marketing' | 'personalization';
 
+let consentDefaultGranted = false;
+
 function hasConsent(category: ConsentCategory): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.__royalConsent?.categories?.[category] === true;
+  if (typeof window === 'undefined') return consentDefaultGranted;
+  const cats = window.__royalConsent?.categories;
+  if (cats && typeof cats[category] === 'boolean') {
+    return cats[category] === true;
+  }
+  return consentDefaultGranted;
+}
+
+function getCookieValue(name: string): string | undefined {
+  if (typeof document === 'undefined' || !document.cookie) return undefined;
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return match ? decodeURIComponent(match[1]) : undefined;
 }
 
 function synchronizePixelConsent() {
@@ -129,7 +141,9 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
       s.innerHTML = `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');`;
       document.head.appendChild(s);
     }
-    if (typeof window.fbq === 'function') {
+    if (typeof window.fbq === 'function' && (window as any).__royalMetaInitId !== id) {
+      (window as any).__royalMetaInitId = id;
+      window.fbq('consent', 'grant');
       window.fbq('init', id);
     }
   }
@@ -247,9 +261,15 @@ function sendInternalTelemetry(payload: {
   metadata?: Record<string, any>;
 }) {
   if (typeof window === 'undefined') return;
-  if (!hasConsent('analytics')) return;
+  if (!hasConsent('analytics') && !hasConsent('marketing')) return;
   try {
     const urlParams = new URLSearchParams(window.location.search);
+    const enrichedMeta = {
+      ...(payload.metadata || {}),
+      fbp: payload.metadata?.fbp || getCookieValue('_fbp'),
+      fbc: payload.metadata?.fbc || getCookieValue('_fbc'),
+      external_id: payload.metadata?.external_id || getTelemetrySessionHash(),
+    };
     const body = JSON.stringify({
       sessionHash: getTelemetrySessionHash(),
       eventType: payload.eventType,
@@ -261,7 +281,7 @@ function sendInternalTelemetry(payload: {
       utmCampaign: urlParams.get('utm_campaign') || undefined,
       deviceType: detectDeviceType(),
       durationSeconds: payload.durationSeconds,
-      metadata: payload.metadata,
+      metadata: enrichedMeta,
     });
     fetch('/api/v1/storefront-cms/telemetry/track', {
       method: 'POST',
@@ -279,20 +299,29 @@ export function trackMarketingEvent(
   payload?: Record<string, any>,
 ) {
   if (typeof window === 'undefined') return;
+  // Purchase is tracked server-side (CAPI + TrafficEvent) ONLY once an order is CONFIRMED
+  if (eventName === 'Purchase') return;
+
   const analyticsAllowed = hasConsent('analytics');
   const marketingAllowed = hasConsent('marketing');
   const eventId = buildMarketingEventId(eventName, payload);
   const telemetryMeta = { ...(payload || {}), eventId };
 
-  // Record internal PostgreSQL TrafficEvent metrics cleanly even without external pixels
-  if (analyticsAllowed && eventName === 'ViewContent') {
-    sendInternalTelemetry({ eventType: 'PRODUCT_VIEW', pagePath: window.location.pathname, metadata: telemetryMeta });
-  } else if (analyticsAllowed && eventName === 'AddToCart') {
-    sendInternalTelemetry({ eventType: 'ADD_TO_CART', pagePath: window.location.pathname, metadata: telemetryMeta });
-  } else if (analyticsAllowed && eventName === 'InitiateCheckout') {
-    sendInternalTelemetry({ eventType: 'BEGIN_CHECKOUT', pagePath: window.location.pathname, metadata: telemetryMeta });
-  } else if (analyticsAllowed && eventName === 'Purchase') {
-    sendInternalTelemetry({ eventType: 'PURCHASE', pagePath: window.location.pathname, metadata: telemetryMeta });
+  // Record internal PostgreSQL TrafficEvent + forward exact same eventId to Meta CAPI for deduplication
+  if (analyticsAllowed || marketingAllowed) {
+    if (eventName === 'PageView') {
+      sendInternalTelemetry({
+        eventType: 'PAGE_VIEW',
+        pagePath: payload?.page_path || window.location.pathname,
+        metadata: telemetryMeta,
+      });
+    } else if (eventName === 'ViewContent') {
+      sendInternalTelemetry({ eventType: 'PRODUCT_VIEW', pagePath: window.location.pathname, metadata: telemetryMeta });
+    } else if (eventName === 'AddToCart') {
+      sendInternalTelemetry({ eventType: 'ADD_TO_CART', pagePath: window.location.pathname, metadata: telemetryMeta });
+    } else if (eventName === 'InitiateCheckout') {
+      sendInternalTelemetry({ eventType: 'BEGIN_CHECKOUT', pagePath: window.location.pathname, metadata: telemetryMeta });
+    }
   }
 
   const cfg = window.__royalPixelsConfig;
@@ -300,7 +329,6 @@ export function trackMarketingEvent(
   if (!analyticsAllowed && !marketingAllowed) return;
 
   if (eventName === 'AddToCart' && cfg.trackAddToCart === false) return;
-  if (eventName === 'Purchase' && cfg.trackPurchase === false) return;
   if (eventName === 'AddToWishlist' && cfg.trackWishlist === false) return;
   if (eventName === 'ViewContent' && cfg.trackViewContent === false) return;
 
@@ -308,8 +336,15 @@ export function trackMarketingEvent(
   const value = payload?.value !== undefined ? Number(payload.value) : undefined;
 
   try {
-    // 1. Meta / Facebook Pixel (with eventID for CAPI deduplication)
-    if (marketingAllowed && cfg.metaPixelEnabled && cfg.metaPixelId && typeof window.fbq === 'function') {
+    // 1. Meta / Facebook Pixel (with eventID for CAPI deduplication).
+    // Purchase is NOT fired from the browser: it is sent server-side (Conversions API) only once
+    // the order is really CONFIRMED by staff, so Meta counts real sales only.
+    if (
+      marketingAllowed &&
+      cfg.metaPixelEnabled &&
+      cfg.metaPixelId &&
+      typeof window.fbq === 'function'
+    ) {
       if (eventName === 'PageView') {
         window.fbq('track', 'PageView', {}, { eventID: eventId });
       } else {
@@ -390,9 +425,12 @@ export function trackMarketingEvent(
 
 export function MarketingPixelsTracker({
   initialConfig,
+  consentBannerBlocking = false,
 }: {
   initialConfig?: Partial<MarketingPixelsConfig>;
+  consentBannerBlocking?: boolean;
 } = {}) {
+  consentDefaultGranted = !consentBannerBlocking;
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [cfg, setCfg] = useState<MarketingPixelsConfig>(() => ({
@@ -514,14 +552,23 @@ export function MarketingPixelsTracker({
     trackMarketingEvent('PageView', { page_path: pathname });
   }, [pathname, searchParams, cfg, consentRevision]);
 
-  // Record first-party PostgreSQL TrafficEvent + duration cleanly on route navigation
+  // Record first-party PostgreSQL TrafficEvent (fallback when pixels didn't fire PageView) + page duration
   useEffect(() => {
     if (!pathname || pathname.startsWith('/dashboard') || pathname.startsWith('/account')) return;
     const enteredAt = Date.now();
-    sendInternalTelemetry({
-      eventType: 'PAGE_VIEW',
-      pagePath: pathname,
-    });
+    const expectedActiveSig = [
+      hasConsent('marketing') && cfg.metaPixelEnabled ? cfg.metaPixelId : '',
+      hasConsent('marketing') && cfg.tiktokPixelEnabled ? cfg.tiktokPixelId : '',
+      hasConsent('analytics') && cfg.ga4Enabled ? cfg.ga4MeasurementId : '',
+      hasConsent('marketing') && cfg.snapPixelEnabled ? cfg.snapPixelId : '',
+    ].join('|');
+    if (!expectedActiveSig.replace(/\|/g, '') && hasConsent('analytics')) {
+      sendInternalTelemetry({
+        eventType: 'PAGE_VIEW',
+        pagePath: pathname,
+        metadata: { skipCapi: true },
+      });
+    }
     return () => {
       const durationSeconds = Math.max(0, Math.round((Date.now() - enteredAt) / 1000));
       if (durationSeconds >= 1) {
@@ -532,7 +579,7 @@ export function MarketingPixelsTracker({
         });
       }
     };
-  }, [pathname, searchParams, consentRevision]);
+  }, [pathname, searchParams, cfg, consentRevision]);
 
   const safeMetaPixelId = cfg.metaPixelEnabled ? cfg.metaPixelId.trim() : '';
   if (hasConsent('marketing') && safeMetaPixelId && /^\d+$/.test(safeMetaPixelId)) {
