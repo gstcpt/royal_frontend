@@ -119,12 +119,19 @@ function isValidMetaVerificationToken(raw?: string | null): boolean {
   return !/^EAA[A-Za-z0-9]{12,}/i.test(s) && s.length <= 96;
 }
 
+const dispatchedPendingOrderEvents = new Set<string>();
+
 function buildMarketingEventId(eventName: string, payload?: Record<string, any>): string {
   if (payload?.eventId) return String(payload.eventId);
   if (eventName === 'Purchase' && payload?.transaction_id) {
-    return `purchase_${String(payload.transaction_id).trim()}`;
+    return `order_pending_${String(payload.transaction_id).trim()}`;
   }
-  return `royal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const cleanName = String(eventName || 'ev').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const rand =
+    typeof window !== 'undefined' && typeof window.crypto?.randomUUID === 'function'
+      ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : `${Math.random().toString(36).slice(2, 8)}${Math.random().toString(36).slice(2, 6)}`;
+  return `royal_${cleanName}_${Date.now().toString(36)}_${rand}`;
 }
 
 export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
@@ -313,7 +320,15 @@ export function trackMarketingEvent(
     ) {
       try {
         const orderRef = String(payload?.transaction_id || '').trim();
-        const pendingEventId = orderRef ? `order_pending_${orderRef}` : `order_pending_${Date.now()}`;
+        const pendingEventId = orderRef
+          ? `order_pending_${orderRef}`
+          : buildMarketingEventId('OrderPending', payload);
+        if (orderRef && dispatchedPendingOrderEvents.has(pendingEventId)) {
+          return;
+        }
+        if (orderRef) {
+          dispatchedPendingOrderEvents.add(pendingEventId);
+        }
         const val = payload?.value !== undefined ? Number(payload.value) : undefined;
         window.fbq(
           'trackCustom',
