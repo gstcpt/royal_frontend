@@ -135,7 +135,7 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
 
   if (marketingAllowed && cfg.metaPixelEnabled && cfg.metaPixelId.trim()) {
     const id = cfg.metaPixelId.trim().replace(/'/g, '');
-    if (!document.getElementById('royal-meta-pixel-script')) {
+    if (!document.getElementById('royal-meta-pixel-script') && !document.getElementById('royal-meta-pixel-head')) {
       const s = document.createElement('script');
       s.id = 'royal-meta-pixel-script';
       s.innerHTML = `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');`;
@@ -431,6 +431,9 @@ export function MarketingPixelsTracker({
   consentBannerBlocking?: boolean;
 } = {}) {
   consentDefaultGranted = !consentBannerBlocking;
+  if (typeof window !== 'undefined' && initialConfig && !window.__royalPixelsConfig) {
+    window.__royalPixelsConfig = { ...DEFAULT_PIXELS_CONFIG, ...initialConfig };
+  }
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [cfg, setCfg] = useState<MarketingPixelsConfig>(() => ({

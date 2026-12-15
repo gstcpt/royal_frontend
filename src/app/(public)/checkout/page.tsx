@@ -200,6 +200,18 @@ export default function CheckoutPage() {
     }
   }, [storeCartItems, items.length]);
 
+  const initiateCheckoutTrackedRef = React.useRef(false);
+  useEffect(() => {
+    if (initiateCheckoutTrackedRef.current || items.length === 0) return;
+    initiateCheckoutTrackedRef.current = true;
+    const estTotal = items.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
+    trackMarketingEvent('InitiateCheckout', {
+      value: estTotal,
+      currency: 'TND',
+      content_ids: items.map((it: any) => it.productId || it.variantId).filter(Boolean),
+    });
+  }, [items]);
+
   useEffect(() => {
     async function loadCart() {
       try {

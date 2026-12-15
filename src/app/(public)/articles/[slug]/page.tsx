@@ -585,6 +585,12 @@ export default function ArticleDetailPage() {
         credentials: 'include',
         body: JSON.stringify(payload),
       });
+      trackMarketingEvent('InitiateCheckout', {
+        value: subtotalTnd,
+        currency: 'TND',
+        content_name: product.name,
+        content_ids: [product.id],
+      });
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data?.data?.reference) {

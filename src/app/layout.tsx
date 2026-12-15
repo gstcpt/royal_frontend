@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import { CmsConfigProvider } from '@/providers/CmsConfigProvider';
 import { MarketingPixelsTracker } from '@/components/storefront/MarketingPixelsTracker';
@@ -78,9 +79,18 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const seo = await fetchServerSeoSnapshot();
+  const ssrMetaPixelId =
+    seo.metaPixelEnabled && !seo.consentBannerBlocking && /^\d+$/.test(seo.metaPixelId)
+      ? seo.metaPixelId.trim()
+      : '';
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className="min-h-screen antialiased bg-[var(--royal-bg)] text-[var(--royal-ink)]">
+        {ssrMetaPixelId && (
+          <Script id="royal-meta-pixel-head" strategy="afterInteractive">
+            {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');window.__royalMetaInitId='${ssrMetaPixelId}';fbq('consent','grant');fbq('init','${ssrMetaPixelId}');`}
+          </Script>
+        )}
         <CmsConfigProvider>
           <PwaRegistrar />
           <NextChunkRecovery />
