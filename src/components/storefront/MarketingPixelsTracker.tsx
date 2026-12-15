@@ -55,15 +55,73 @@ function getCookieValue(name: string): string | undefined {
   return match ? decodeURIComponent(match[1]) : undefined;
 }
 
+function isPlaceholderClickId(raw?: string): boolean {
+  const s = String(raw || '').trim();
+  return !s || /^(fbclid|clickid|null|undefined|test|testing|true|false)$/i.test(s);
+}
+
 function getValidMetaFbc(raw?: string): string | undefined {
   const val = String(raw || '').trim();
   if (!val) return undefined;
-  const match = val.match(/^fb\.(\d+)\.(\d{10,16})\.([A-Za-z0-9_-]{24,512})$/);
+  const match = val.match(
+    /^fb\.(\d+)\.(\d{10,16})\.([A-Za-z0-9_-]{8,512})(?:\.([A-Za-z0-9_-]{2,16}))?$/,
+  );
   if (!match) return undefined;
   const clickId = match[3];
-  if (/^(fbclid|null|undefined|test|true|false)$/i.test(clickId)) return undefined;
+  if (isPlaceholderClickId(clickId)) return undefined;
   if (!/[A-Z]/.test(clickId) || !/[a-z]/.test(clickId)) return undefined;
   return val;
+}
+
+function getValidMetaFbp(raw?: string): string | undefined {
+  const val = String(raw || '').trim();
+  if (!val) return undefined;
+  return /^fb\.\d+\.\d{10,16}\.\d{5,}(?:\.[A-Za-z0-9_-]{2,16})?$/.test(val)
+    ? val
+    : undefined;
+}
+
+function clearPoisonedMetaFbcCookie() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const rawFbc = getCookieValue('_fbc');
+  if (!rawFbc || getValidMetaFbc(rawFbc)) return;
+  const parts = window.location.hostname.split('.').filter(Boolean);
+  const domains = ['', window.location.hostname];
+  if (parts.length >= 2) {
+    domains.push(`.${parts.slice(-2).join('.')}`);
+  }
+  for (const dom of domains) {
+    const domAttr = dom ? `; domain=${dom}` : '';
+    document.cookie = `_fbc=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domAttr}`;
+  }
+}
+
+let cachedParamBuilderParams: { fbc?: string; fbp?: string } = {};
+
+async function syncMetaClientParamBuilder() {
+  if (typeof window === 'undefined' || !hasConsent('marketing')) return;
+  try {
+    clearPoisonedMetaFbcCookie();
+    let safeHref = window.location.href;
+    try {
+      const parsed = new URL(safeHref);
+      const rawFbclid = parsed.searchParams.get('fbclid');
+      if (rawFbclid && isPlaceholderClickId(rawFbclid)) {
+        parsed.searchParams.delete('fbclid');
+        safeHref = parsed.toString();
+      }
+    } catch {
+      // Ignore URL parse error
+    }
+    const pb = await import('meta-capi-param-builder-clientjs');
+    const collected = pb.processAndCollectParams(safeHref);
+    cachedParamBuilderParams = {
+      fbc: getValidMetaFbc(collected?._fbc || pb.getFbc() || getCookieValue('_fbc')),
+      fbp: getValidMetaFbp(collected?._fbp || pb.getFbp() || getCookieValue('_fbp')),
+    };
+  } catch {
+    // Non-blocking fallback
+  }
 }
 
 function synchronizePixelConsent() {
@@ -284,8 +342,8 @@ function sendInternalTelemetry(payload: {
     const urlParams = new URLSearchParams(window.location.search);
     const enrichedMeta = {
       ...(payload.metadata || {}),
-      fbp: payload.metadata?.fbp || getCookieValue('_fbp'),
-      fbc: getValidMetaFbc(payload.metadata?.fbc || getCookieValue('_fbc')),
+      fbp: getValidMetaFbp(payload.metadata?.fbp || getCookieValue('_fbp') || cachedParamBuilderParams.fbp),
+      fbc: getValidMetaFbc(payload.metadata?.fbc || getCookieValue('_fbc') || cachedParamBuilderParams.fbc),
       external_id: payload.metadata?.external_id || getTelemetrySessionHash(),
     };
     const body = JSON.stringify({
@@ -610,7 +668,18 @@ export function MarketingPixelsTracker({
     const key = `${pathname}?${searchParams?.toString() || ''}#${activeSig}`;
     if (lastPixelPageRef.current === key) return;
     lastPixelPageRef.current = key;
-    trackMarketingEvent('PageView', { page_path: pathname });
+    let cancelled = false;
+    (async () => {
+      if (marketingAllowed) {
+        await syncMetaClientParamBuilder();
+      }
+      if (!cancelled) {
+        trackMarketingEvent('PageView', { page_path: pathname });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [pathname, searchParams, cfg, consentRevision]);
 
   // Record first-party PostgreSQL TrafficEvent (fallback when pixels didn't fire PageView) + page duration
