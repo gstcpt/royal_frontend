@@ -55,6 +55,17 @@ function getCookieValue(name: string): string | undefined {
   return match ? decodeURIComponent(match[1]) : undefined;
 }
 
+function getValidMetaFbc(raw?: string): string | undefined {
+  const val = String(raw || '').trim();
+  if (!val) return undefined;
+  const match = val.match(/^fb\.(\d+)\.(\d{10,16})\.([A-Za-z0-9_-]{24,512})$/);
+  if (!match) return undefined;
+  const clickId = match[3];
+  if (/^(fbclid|null|undefined|test|true|false)$/i.test(clickId)) return undefined;
+  if (!/[A-Z]/.test(clickId) || !/[a-z]/.test(clickId)) return undefined;
+  return val;
+}
+
 function synchronizePixelConsent() {
   if (typeof window === 'undefined') return;
   const analyticsAllowed = hasConsent('analytics');
@@ -274,7 +285,7 @@ function sendInternalTelemetry(payload: {
     const enrichedMeta = {
       ...(payload.metadata || {}),
       fbp: payload.metadata?.fbp || getCookieValue('_fbp'),
-      fbc: payload.metadata?.fbc || getCookieValue('_fbc'),
+      fbc: getValidMetaFbc(payload.metadata?.fbc || getCookieValue('_fbc')),
       external_id: payload.metadata?.external_id || getTelemetrySessionHash(),
     };
     const body = JSON.stringify({
