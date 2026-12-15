@@ -52,8 +52,22 @@ export interface TrafficRow {
   createdAt: string;
 }
 
+export interface RestockAdviceRow {
+  id: string;
+  sku: string;
+  name: string;
+  slug: string;
+  availableStock: number;
+  sold30d: number;
+  views: number;
+  sellingPrice: number;
+  urgency: 'CRITICAL' | 'WARNING' | 'OK';
+  advice: string;
+}
+
 export default function AnalyticsPage() {
   const [traffic, setTraffic] = useState<TrafficRow[]>([]);
+  const [restockAdvice, setRestockAdvice] = useState<RestockAdviceRow[]>([]);
   const [analyticsSummary, setAnalyticsSummary] = useState<{
     totalViews: number;
     totalVisitors: number;
@@ -113,6 +127,9 @@ export default function AnalyticsPage() {
         const payload = res?.items || res?.charts ? res : res?.data || res;
         const list = Array.isArray(payload) ? payload : payload?.items || [];
         setTraffic(Array.isArray(list) ? list : []);
+        if (Array.isArray(payload?.restockRecommendations)) {
+          setRestockAdvice(payload.restockRecommendations);
+        }
         if (payload?.summary) setAnalyticsSummary(payload.summary);
         if (payload?.charts) setAnalyticsCharts(payload.charts);
       })
@@ -186,10 +203,15 @@ export default function AnalyticsPage() {
       sortValue: (row) => row.avgTimeSeconds,
       render: (row) => (
         <span className="font-mono text-xs text-neutral-600">
-          {Math.floor(row.avgTimeSeconds / 60)}m {row.avgTimeSeconds % 60}s
+          {row.avgTimeSeconds > 0
+            ? `${Math.floor(row.avgTimeSeconds / 60)}m ${row.avgTimeSeconds % 60}s`
+            : '—'}
         </span>
       ),
-      printRender: (row) => `${Math.floor(row.avgTimeSeconds / 60)}m ${row.avgTimeSeconds % 60}s`,
+      printRender: (row) =>
+        row.avgTimeSeconds > 0
+          ? `${Math.floor(row.avgTimeSeconds / 60)}m ${row.avgTimeSeconds % 60}s`
+          : '—',
     },
     {
       key: 'bounceRatePercent',
@@ -257,20 +279,20 @@ export default function AnalyticsPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-heading font-black text-neutral-900 tracking-tight">
-              Audience, Tracking & Télémétrie
+              Conseils d’Achat, Audience &amp; Conversion
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/20">
-              AUDIENCE VIP
+              RÉASSORT &amp; TÉLÉMÉTRIE
             </span>
           </div>
           <p className="text-xs text-neutral-500 mt-1 max-w-2xl">
-            Indicateurs clés de performance du storefront public, entonnoir de conversion et pages les plus consultées.
+            Priorités de réapprovisionnement selon la demande réelle, entonnoir de conversion et performance des pages du storefront.
           </p>
           <Breadcrumb
             className="mt-2"
             items={[
-              { label: 'Pilotage & Stratégie', href: '/dashboard' },
-              { label: 'Audience & Télémétrie' },
+              { label: 'Rapports et statistiques', href: '/dashboard/section/reports' },
+              { label: "Conseils d'achat & Audience" },
             ]}
           />
         </div>
@@ -424,16 +446,72 @@ export default function AnalyticsPage() {
         </div>
         <div className="lg:col-span-12">
           <RoyalHorizontalBarsChart
-            title="Top Pages par Conversion (%)"
-            subtitle="Classement des vues les plus performantes"
-            items={traffic.slice(0, 5).map((r) => ({
-              label: r.pageTitle,
-              value: r.conversionRatePercent,
-              maxValue: 100,
-              unit: '%',
-            }))}
+            title="Top Pages par Engagement &amp; Conversion"
+            subtitle="Pages les plus actives du storefront (vues &amp; conversion)"
+            items={[...traffic]
+              .sort((a, b) => b.conversionRatePercent - a.conversionRatePercent || b.viewsCount - a.viewsCount)
+              .slice(0, 6)
+              .map((r) => ({
+                label: r.pagePath && r.pageTitle.length > 48 ? `${r.pageTitle.slice(0, 42)}…` : r.pageTitle,
+                value: r.conversionRatePercent > 0 ? r.conversionRatePercent : r.viewsCount,
+                maxValue: r.conversionRatePercent > 0 ? 100 : undefined,
+                unit: r.conversionRatePercent > 0 ? '%' : 'vues',
+              }))}
           />
         </div>
+      </div>
+
+      {/* Conseils d'Achat & Réassort Prioritaire */}
+      <div className="bg-white rounded-3xl border border-[#E6E1D6] shadow-xs p-5 sm:p-6 space-y-4 no-print">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-heading font-extrabold text-[#1D232E] flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 text-[#C59B27]" />
+              <span>Conseils d’Achat &amp; Réassort Catalogue (Stock vs Demande 30j)</span>
+            </h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Articles à forte visibilité ou rotation nécessitant une attention achat / réapprovisionnement.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/purchase-orders"
+            className="px-3 py-1.5 rounded-xl bg-[#FBF6E8] text-[#9A7414] border border-[#E6D6A6] text-xs font-bold hover:bg-[#C59B27] hover:text-white transition"
+          >
+            Créer un Bon de Commande (BC)
+          </Link>
+        </div>
+        {restockAdvice.length === 0 ? (
+          <p className="text-xs text-slate-400 py-4 text-center">
+            Tous les articles demandés disposent d’un stock suffisant pour le moment.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            {restockAdvice.map((item) => (
+              <div
+                key={item.id}
+                className="p-3.5 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6] flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-bold text-[#1D232E] line-clamp-2">{item.name}</span>
+                    <Badge
+                      variant={item.urgency === 'CRITICAL' ? 'danger' : item.urgency === 'WARNING' ? 'warning' : 'success'}
+                      size="sm"
+                    >
+                      {item.availableStock} pcs
+                    </Badge>
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500">{item.sku}</div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 pt-1 border-t border-[#EFEAD8]">
+                  <span>{item.sold30d} vendus (30j)</span>
+                  <span>{item.views} vues</span>
+                </div>
+                <div className="text-[11px] font-semibold text-[#9A7414]">{item.advice}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* DataTable Master */}

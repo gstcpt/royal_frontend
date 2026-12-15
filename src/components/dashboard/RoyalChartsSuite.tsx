@@ -90,21 +90,24 @@ export function RoyalStackedBarChart({
           </div>
         ) : (
           data.map((pt, idx) => {
-            const total = pt.primary + pt.secondary + (pt.tertiary || 0);
-            const pH = total > 0 ? Math.max(4, Math.round((pt.primary / maxTotal) * 140)) : 2;
-            const sH = total > 0 && pt.secondary > 0 ? Math.max(2, Math.round((pt.secondary / maxTotal) * 140)) : 0;
-            const tH = total > 0 && pt.tertiary ? Math.max(2, Math.round((pt.tertiary / maxTotal) * 140)) : 0;
+            const safePrimary = Math.max(0, pt.primary);
+            const safeSecondary = Math.max(0, pt.secondary);
+            const safeTertiary = Math.max(0, pt.tertiary || 0);
+            const total = safePrimary + safeSecondary + safeTertiary;
+            const pH = total > 0 ? Math.max(4, Math.round((safePrimary / maxTotal) * 140)) : 2;
+            const sH = total > 0 && safeSecondary > 0 ? Math.max(2, Math.round((safeSecondary / maxTotal) * 140)) : 0;
+            const tH = total > 0 && safeTertiary > 0 ? Math.max(2, Math.round((safeTertiary / maxTotal) * 140)) : 0;
             const isHovered = hoveredIdx === idx;
             return (
               <div
-                key={pt.label}
+                key={`${pt.label}-${idx}`}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className="flex-1 flex flex-col items-center justify-end gap-1.5 relative group cursor-pointer"
+                className="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5 relative group cursor-pointer"
               >
                 {isHovered && (
-                  <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap px-2.5 py-1 rounded-xl bg-white border border-[#E6D6A6] shadow-lg text-[10px] font-mono font-bold text-[#1D232E]">
-                    {pt.label}: {total.toLocaleString('fr-FR')} {unit}
+                  <div className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap px-2.5 py-1 rounded-xl bg-white border border-[#E6D6A6] shadow-lg text-[10px] font-mono font-bold text-[#1D232E]">
+                    {pt.label}: {Math.round(total).toLocaleString('fr-FR')} {unit}
                   </div>
                 )}
                 <div className={`w-full max-w-[34px] flex flex-col-reverse rounded-t-xl overflow-hidden transition-transform ${isHovered ? 'scale-105' : ''}`}>
@@ -112,7 +115,7 @@ export function RoyalStackedBarChart({
                   {sH > 0 && <div style={{ height: `${sH}px` }} className="bg-[#64748B] w-full" />}
                   {tH > 0 && <div style={{ height: `${tH}px` }} className="bg-[#059669] w-full" />}
                 </div>
-                <span className="text-[10px] font-bold text-slate-500 truncate max-w-full">{pt.label}</span>
+                <span className="text-[10px] font-bold text-slate-500 truncate max-w-full text-center" title={pt.label}>{pt.label}</span>
               </div>
             );
           })
@@ -218,9 +221,11 @@ export function RoyalAreaTrendChart({
               <circle key={idx} cx={c.x} cy={c.y} r="3.5" fill="#FFFFFF" stroke="#C59B27" strokeWidth="2" />
             ))}
           </svg>
-          <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 px-2 pt-1">
-            {safePts.map((p) => (
-              <span key={p.label}>{p.label}</span>
+          <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-slate-400 px-1 pt-1">
+            {safePts.map((p, idx) => (
+              <span key={`${p.label}-${idx}`} className="truncate max-w-[68px] text-center" title={p.label}>
+                {p.label}
+              </span>
             ))}
           </div>
         </div>
@@ -273,9 +278,9 @@ export function RoyalDonutChart({
         <p className="text-xs text-slate-400 py-8 text-center">Aucune donnée enregistrée.</p>
       ) : (
         <div className="flex flex-col sm:flex-row items-center gap-6">
-          <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+          <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
             <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-              <circle cx="60" cy="60" r={r} fill="none" stroke="#F4F5F7" strokeWidth="14" />
+              <circle cx="60" cy="60" r={r} fill="none" stroke="#F4F5F7" strokeWidth="13" />
               {validSlices.map((s, idx) => {
                 const frac = Math.max(0, s.value) / total;
                 const segLen = frac * circ;
@@ -284,22 +289,32 @@ export function RoyalDonutChart({
                 const col = s.color || ROYAL_SERIES_COLORS[idx % ROYAL_SERIES_COLORS.length];
                 return (
                   <circle
-                    key={s.label}
+                    key={`${s.label}-${idx}`}
                     cx="60"
                     cy="60"
                     r={r}
                     fill="none"
                     stroke={col}
-                    strokeWidth="14"
+                    strokeWidth="13"
                     strokeDasharray={`${segLen.toFixed(1)} ${circ.toFixed(1)}`}
                     strokeDashoffset={dashOffset.toFixed(1)}
                   />
                 );
               })}
             </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-base font-black font-mono text-[#1D232E]">{centerValue}</span>
-              <span className="text-[9px] font-bold uppercase text-slate-400">{centerLabel}</span>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5">
+              <span
+                className={`font-black font-mono text-[#1D232E] leading-tight truncate max-w-full ${
+                  String(centerValue).length > 8
+                    ? 'text-[11px]'
+                    : String(centerValue).length > 5
+                      ? 'text-xs'
+                      : 'text-base'
+                }`}
+              >
+                {centerValue}
+              </span>
+              <span className="text-[9px] font-bold uppercase text-slate-400 leading-tight">{centerLabel}</span>
             </div>
           </div>
 

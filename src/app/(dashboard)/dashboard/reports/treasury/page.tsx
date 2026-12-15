@@ -17,13 +17,18 @@ import {
 interface CaisseStatRow {
   name: string;
   encaissements: number;
+  aEncaisserCod?: number;
   decaissements: number;
   transferts: number;
+  fondsOuverture?: number;
 }
 
 export default function TreasuryReportsPage() {
   const [liveSales, setLiveSales] = React.useState(0);
+  const [pendingCodTotal, setPendingCodTotal] = React.useState(0);
+  const [totalFondsOuverture, setTotalFondsOuverture] = React.useState(0);
   const [caissesStats, setCaissesStats] = React.useState<CaisseStatRow[]>([]);
+  const [cashflowTrend, setCashflowTrend] = React.useState<Array<{ label: string; value: number; secondaryValue?: number }>>([]);
   const [coverageScore, setCoverageScore] = React.useState(0);
   const [selectedNames, setSelectedNames] = React.useState<string[]>([]);
 
@@ -38,12 +43,21 @@ export default function TreasuryReportsPage() {
     },
     {
       key: 'encaissements',
-      header: 'Encaissements',
+      header: 'Encaissé Réel',
       sortable: true,
       sortValue: (c) => c.encaissements,
       className: 'text-right',
       render: (c) => <span className="font-mono font-bold text-xs text-emerald-700">{formatTndCurrency(c.encaissements)}</span>,
       printRender: (c) => formatTndCurrency(c.encaissements),
+    },
+    {
+      key: 'aEncaisserCod',
+      header: 'À Encaisser (COD)',
+      sortable: true,
+      sortValue: (c) => c.aEncaisserCod || 0,
+      className: 'text-right',
+      render: (c) => <span className="font-mono font-semibold text-xs text-amber-700">{formatTndCurrency(c.aEncaisserCod || 0)}</span>,
+      printRender: (c) => formatTndCurrency(c.aEncaisserCod || 0),
     },
     {
       key: 'decaissements',
@@ -55,13 +69,13 @@ export default function TreasuryReportsPage() {
       printRender: (c) => formatTndCurrency(c.decaissements),
     },
     {
-      key: 'transferts',
-      header: 'Transferts',
+      key: 'fondsOuverture',
+      header: 'Fonds Caisse',
       sortable: true,
-      sortValue: (c) => c.transferts,
+      sortValue: (c) => c.fondsOuverture || 0,
       className: 'text-right',
-      render: (c) => <span className="font-mono font-bold text-xs text-[#9A7414]">{formatTndCurrency(c.transferts)}</span>,
-      printRender: (c) => formatTndCurrency(c.transferts),
+      render: (c) => <span className="font-mono text-xs text-slate-600">{formatTndCurrency(c.fondsOuverture || 0)}</span>,
+      printRender: (c) => formatTndCurrency(c.fondsOuverture || 0),
     },
   ];
 
@@ -70,16 +84,22 @@ export default function TreasuryReportsPage() {
       .then((res) => {
         const payload = res?.caissesStats ? res : res?.data || res;
         if (payload?.salesTotal !== undefined) setLiveSales(Number(payload.salesTotal || 0));
+        if (payload?.totalAEncaisserCod !== undefined) setPendingCodTotal(Number(payload.totalAEncaisserCod || 0));
+        if (payload?.totalFondsOuverture !== undefined) setTotalFondsOuverture(Number(payload.totalFondsOuverture || 0));
         if (Array.isArray(payload?.caissesStats)) setCaissesStats(payload.caissesStats);
+        if (Array.isArray(payload?.cashflowTrend)) setCashflowTrend(payload.cashflowTrend);
         if (payload?.coverageScore !== undefined) setCoverageScore(Number(payload.coverageScore || 0));
       })
       .catch(() => {
         setCaissesStats([]);
+        setCashflowTrend([]);
         setCoverageScore(0);
       });
   }, []);
 
-  const maxVal = Math.max(1, ...caissesStats.map((c) => c.encaissements));
+  const totalEncaissements = caissesStats.reduce((s, c) => s + c.encaissements, 0);
+  const totalDecaissements = caissesStats.reduce((s, c) => s + c.decaissements, 0);
+  const maxVal = Math.max(1, ...caissesStats.map((c) => c.encaissements + (c.aEncaisserCod || 0)));
 
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto">
@@ -94,51 +114,65 @@ export default function TreasuryReportsPage() {
                 Rapports — Suivi &amp; Statistiques des Caisses
               </h1>
               <p className="text-xs text-slate-500">
-                Analyse détaillée par caisse : encaissements, décaissements et mouvements de fonds inter-caisses.
+                Encaissements réels confirmés, reste à encaisser COD, décaissements et fonds de caisse actifs.
               </p>
             </div>
           </div>
-          <Badge variant="warning">CA Commandes Actif : {formatTndCurrency(liveSales)}</Badge>
+          <Badge variant="warning">CA Commandes Confirmées : {formatTndCurrency(liveSales)}</Badge>
         </div>
         <div className="pt-2 border-t border-slate-100">
           <Breadcrumb
             items={[
-              { label: 'Rapports et statistiques', href: '/dashboard/reports/sales' },
+              { label: 'Rapports et statistiques', href: '/dashboard/section/reports' },
               { label: 'Suivi des caisses' },
             ]}
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="bg-white p-5 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-1.5">
           <div className="flex items-center justify-between text-xs font-bold uppercase text-slate-500">
-            <span>Total Encaissements</span>
+            <span>Encaissé Réel</span>
             <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-heading font-black font-mono text-[#1D232E]">
-            {formatTndCurrency(caissesStats.reduce((s, c) => s + c.encaissements, 0))}
+          <div className="text-2xl font-heading font-black font-mono text-emerald-700">
+            {formatTndCurrency(totalEncaissements)}
           </div>
+          <div className="text-[11px] text-slate-500">Paiements validés (hors commandes supprimées)</div>
         </div>
 
-        <div className="bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-2">
+        <div className="bg-white p-5 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-bold uppercase text-slate-500">
+            <span>À Encaisser (COD)</span>
+            <BarChart3 className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-2xl font-heading font-black font-mono text-amber-700">
+            {formatTndCurrency(pendingCodTotal)}
+          </div>
+          <div className="text-[11px] text-slate-500">Commandes confirmées/livrées en attente de remise</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-1.5">
           <div className="flex items-center justify-between text-xs font-bold uppercase text-slate-500">
             <span>Total Décaissements</span>
             <ArrowUpRight className="w-4 h-4 text-rose-600" />
           </div>
           <div className="text-2xl font-heading font-black font-mono text-[#1D232E]">
-            {formatTndCurrency(caissesStats.reduce((s, c) => s + c.decaissements, 0))}
+            {formatTndCurrency(totalDecaissements)}
           </div>
+          <div className="text-[11px] text-slate-500">Sorties, frais &amp; remboursements enregistrés</div>
         </div>
 
-        <div className="bg-white p-6 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-2">
+        <div className="bg-white p-5 rounded-3xl border border-[#E6E1D6] shadow-sm space-y-1.5">
           <div className="flex items-center justify-between text-xs font-bold uppercase text-slate-500">
-            <span>Mouvements Entre Caisses</span>
+            <span>Fonds de Caisse Ouverts</span>
             <ArrowLeftRight className="w-4 h-4 text-[#C59B27]" />
           </div>
           <div className="text-2xl font-heading font-black font-mono text-[#1D232E]">
-            {formatTndCurrency(caissesStats.reduce((s, c) => s + c.transferts, 0))}
+            {formatTndCurrency(totalFondsOuverture)}
           </div>
+          <div className="text-[11px] text-slate-500">Fonds d’ouverture des sessions POS actives</div>
         </div>
       </div>
 
@@ -146,26 +180,26 @@ export default function TreasuryReportsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7">
           <RoyalStackedBarChart
-            title="Comparatif Encaissements vs Décaissements vs Transferts"
-            subtitle="Flux comparatifs consolidés depuis PostgreSQL (TND)"
-            primaryLabel="Encaissements"
-            secondaryLabel="Décaissements"
-            tertiaryLabel="Transferts"
+            title="Encaissé Réel vs À Encaisser COD vs Décaissements"
+            subtitle="Flux réconciliés par caisse / canal depuis PostgreSQL (TND)"
+            primaryLabel="Encaissé"
+            secondaryLabel="À Encaisser COD"
+            tertiaryLabel="Décaissements"
             unit="TND"
             data={caissesStats.map((c) => ({
-              label: c.name.replace('Caisse Showroom ', '').replace('Compte Courant ', ''),
+              label: c.name.replace('Caisse Showroom ', '').replace('Encaissements ', ''),
               primary: c.encaissements,
-              secondary: c.decaissements,
-              tertiary: c.transferts,
+              secondary: c.aEncaisserCod || 0,
+              tertiary: c.decaissements,
             }))}
           />
         </div>
         <div className="lg:col-span-5">
           <RoyalDonutChart
             title="Contribution Encaissements par Caisse"
-            subtitle="Poids relatif dans les entrées totales"
-            centerLabel="Total TND"
-            centerValue={`${Math.round(caissesStats.reduce((s, c) => s + c.encaissements, 0) / 1000)}K`}
+            subtitle="Poids relatif dans les entrées réelles validées"
+            centerLabel="TND Réel"
+            centerValue={Math.round(totalEncaissements).toLocaleString('fr-FR')}
             slices={caissesStats.map((c) => ({
               label: c.name.replace('Caisse Showroom ', ''),
               value: c.encaissements,
@@ -174,47 +208,41 @@ export default function TreasuryReportsPage() {
         </div>
         <div className="lg:col-span-5">
           <RoyalAreaTrendChart
-            title="Dynamique Trésorerie Nette"
-            subtitle="Solde net agrégé par compte actif"
-            headlineValue={formatTndCurrency(
-              caissesStats.reduce((s, c) => s + c.encaissements - c.decaissements, 0)
-            )}
-            deltaLabel={`${caissesStats.length} compte(s) actif(s)`}
+            title="Dynamique Trésorerie (7 Derniers Jours)"
+            subtitle="Flux quotidiens d’encaissements et décaissements"
+            headlineValue={formatTndCurrency(totalEncaissements - totalDecaissements)}
+            deltaLabel={`${caissesStats.length} compte(s) suivi(s)`}
             seriesName="Encaissements"
             secondarySeriesName="Décaissements"
-            points={caissesStats.map((c) => ({
-              label: c.name.split(' ').slice(-2).join(' '),
-              value: c.encaissements,
-              secondaryValue: c.decaissements,
-            }))}
+            points={cashflowTrend}
           />
         </div>
         <div className="lg:col-span-3">
           <RoyalGaugeChart
             title="Ratio Couverture Cash"
-            subtitle="Liquidités nettes vs décaissements"
+            subtitle="Liquidités encaissées vs décaissements"
             score={coverageScore}
-            statusText={`Trésorerie active sur ${caissesStats.length} compte(s) PostgreSQL.`}
+            statusText={`Solde net encaissé: ${formatTndCurrency(totalEncaissements - totalDecaissements)}.`}
           />
         </div>
         <div className="lg:col-span-4">
           <RoyalSegmentedBarsChart
-            title="Performance Relative par Caisse"
-            subtitle="Part d'encaissement par rapport au maximum"
+            title="Volume Actif par Compte (Encaissé + COD)"
+            subtitle="Part relative par caisse ou canal"
             items={caissesStats.map((c) => ({
               label: c.name.replace('Caisse Showroom ', ''),
-              value: Math.round((c.encaissements / maxVal) * 100),
+              value: Math.round(((c.encaissements + (c.aEncaisserCod || 0)) / maxVal) * 100),
               unit: '%',
             }))}
           />
         </div>
         <div className="lg:col-span-12">
           <RoyalHorizontalBarsChart
-            title="Flux Comparatifs Détaillés par Caisse"
-            subtitle="Classement global des encaissements TND"
+            title="Classement Détaillé par Caisse / Canal"
+            subtitle="Montant total confirmé (encaissé + COD à encaisser)"
             items={caissesStats.map((c) => ({
               label: c.name,
-              value: c.encaissements,
+              value: Number((c.encaissements + (c.aEncaisserCod || 0)).toFixed(3)),
               unit: 'TND',
             }))}
           />

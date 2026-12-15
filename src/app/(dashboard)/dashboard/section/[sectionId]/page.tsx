@@ -330,11 +330,11 @@ function buildStatCards(sectionId: string, kpis: any) {
       ];
     case 'reports':
       return [
-        { label: 'Volume Ventes TND', value: formatTndCurrency(kpis.revenueTotal || 0), icon: Wallet },
-        { label: 'Commandes Totales', value: kpis.ordersCount ?? 0, icon: ShoppingCart },
+        { label: 'CA Ventes Confirmées TND', value: formatTndCurrency(kpis.revenueTotal || 0), icon: Wallet },
+        { label: 'Commandes Confirmées', value: kpis.confirmedOrders ?? 0, icon: ShoppingCart },
+        { label: 'En Attente (Pipeline)', value: kpis.pendingOrders ?? 0, icon: Activity },
         { label: 'Commandes Livrées', value: kpis.deliveredOrders ?? 0, icon: Truck },
         { label: 'Articles Catalogue', value: kpis.productsCount ?? 0, icon: Package },
-        { label: 'Clients Inscrits', value: kpis.customersCount ?? 0, icon: Users },
         { label: 'Factures Émises', value: kpis.invoicesCount ?? 0, icon: Receipt },
       ];
     default: // sales
@@ -804,9 +804,9 @@ export default function SectionDashboardPage() {
           <div className="lg:col-span-7">
             <RoyalAreaTrendChart
               title="Courbe Réelle des Commandes Récentes"
-              subtitle="Montants TND des dernières commandes enregistrées"
+              subtitle="Montants TND des dernières commandes enregistrées (CA confirmé affiché)"
               headlineValue={formatTndCurrency(kpis.revenueTotal || 0)}
-              deltaLabel={`${kpis.ordersCount ?? 0} commande(s)`}
+              deltaLabel={`${kpis.confirmedOrders ?? kpis.ordersCount ?? 0} confirmée(s) / ${kpis.ordersCount ?? 0}`}
               seriesName="Montant Commande (TND)"
               points={charts.orderTrend?.length ? charts.orderTrend : []}
             />
@@ -814,7 +814,7 @@ export default function SectionDashboardPage() {
           <div className="lg:col-span-5">
             <RoyalDonutChart
               title="Pipeline & Statuts Commandes"
-              subtitle="En attente, expédiées/livrées & annulées"
+              subtitle="Répartition complète des commandes actives"
               centerLabel="Commandes"
               centerValue={String(kpis.ordersCount ?? 0)}
               slices={charts.statusSlices?.length ? charts.statusSlices : []}
@@ -822,17 +822,17 @@ export default function SectionDashboardPage() {
           </div>
           <div className="lg:col-span-7">
             <RoyalHorizontalBarsChart
-              title="Performance par Canal & Document"
-              subtitle="Boutique en ligne, POS, BL émis et facturation"
+              title="Performance par Canal (Confirmé)"
+              subtitle="Boutique en ligne & POS sur ventes validées"
               items={charts.channelBars?.length ? charts.channelBars : []}
             />
           </div>
           <div className="lg:col-span-5">
             <RoyalGaugeChart
               title="Taux de Livraison & Exécution"
-              subtitle="Proportion des commandes abouties ou livrées"
+              subtitle="Part des commandes effectivement livrées"
               score={charts.fulfillmentRate ?? 0}
-              statusText={`${kpis.deliveredOrders ?? 0} commande(s) livrée(s) • ${kpis.invoicesCount ?? 0} facture(s).`}
+              statusText={`${kpis.deliveredOrders ?? 0}/${kpis.ordersCount ?? 0} livrée(s) • ${kpis.confirmedOrders ?? 0} confirmée(s) • ${kpis.invoicesCount ?? 0} facture(s).`}
             />
           </div>
         </div>
@@ -1076,15 +1076,23 @@ export default function SectionDashboardPage() {
               <span>Dernières Commandes &amp; Ventes</span>
             </h2>
             <div className="divide-y divide-slate-100">
-              {(data?.recentOrders || []).map((ord: any) =>
-                isRouteVisible('/dashboard/orders') ? (
+              {(data?.recentOrders || []).map((ord: any) => {
+                  const badgeVariant =
+                  ord.status === 'DELIVERED'
+                    ? 'success'
+                    : ord.status === 'CONFIRMED' || ord.status === 'SHIPPED' || ord.status === 'OUT_FOR_DELIVERY'
+                      ? 'info'
+                      : ord.status === 'CANCELLED'
+                        ? 'danger'
+                        : 'warning';
+                return isRouteVisible('/dashboard/orders') ? (
                   <Link
                     key={ord.id}
                     href={`/dashboard/orders/${ord.id}`}
                     className="py-2.5 flex items-center justify-between text-xs hover:bg-[#FBF9F4] px-2 -mx-2 rounded-xl"
                   >
                     <span className="font-mono font-bold text-[#1D232E]">#{ord.reference}</span>
-                    <Badge variant="neutral" size="sm">{ord.status}</Badge>
+                    <Badge variant={badgeVariant} size="sm">{ord.status}</Badge>
                     <span className="font-mono font-bold text-[#9A7414]">
                       {formatTndCurrency(ord.totalAmount)}
                     </span>
@@ -1095,13 +1103,13 @@ export default function SectionDashboardPage() {
                     className="py-2.5 flex items-center justify-between text-xs px-2 -mx-2 rounded-xl"
                   >
                     <span className="font-mono font-bold text-[#1D232E]">#{ord.reference}</span>
-                    <Badge variant="neutral" size="sm">{ord.status}</Badge>
+                    <Badge variant={badgeVariant} size="sm">{ord.status}</Badge>
                     <span className="font-mono font-bold text-[#9A7414]">
                       {formatTndCurrency(ord.totalAmount)}
                     </span>
                   </div>
-                )
-              )}
+                );
+              })}
             </div>
           </>
         )}
