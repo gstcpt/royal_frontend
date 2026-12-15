@@ -299,8 +299,40 @@ export function trackMarketingEvent(
   payload?: Record<string, any>,
 ) {
   if (typeof window === 'undefined') return;
-  // Purchase is tracked server-side (CAPI + TrafficEvent) ONLY once an order is CONFIRMED
-  if (eventName === 'Purchase') return;
+  // Standard "Purchase" is dispatched server-side (CAPI + TrafficEvent) strictly once CONFIRMED.
+  // At checkout submission (PENDING), emit custom browser event "OrderPending" deduplicated with server CAPI.
+  if (eventName === 'Purchase') {
+    const marketingAllowed = hasConsent('marketing');
+    const cfg = window.__royalPixelsConfig;
+    if (
+      marketingAllowed &&
+      cfg?.metaPixelEnabled &&
+      cfg?.metaPixelId &&
+      cfg.trackPurchase !== false &&
+      typeof window.fbq === 'function'
+    ) {
+      try {
+        const orderRef = String(payload?.transaction_id || '').trim();
+        const pendingEventId = orderRef ? `order_pending_${orderRef}` : `order_pending_${Date.now()}`;
+        const val = payload?.value !== undefined ? Number(payload.value) : undefined;
+        window.fbq(
+          'trackCustom',
+          'OrderPending',
+          {
+            ...(val !== undefined && Number.isFinite(val) ? { value: val, currency: payload?.currency || 'TND' } : {}),
+            ...(orderRef ? { order_id: orderRef } : {}),
+            ...(Array.isArray(payload?.content_ids) && payload.content_ids.length > 0
+              ? { content_ids: payload.content_ids, content_type: 'product' }
+              : {}),
+          },
+          { eventID: pendingEventId },
+        );
+      } catch {
+        // Non-blocking pixel call
+      }
+    }
+    return;
+  }
 
   const analyticsAllowed = hasConsent('analytics');
   const marketingAllowed = hasConsent('marketing');
