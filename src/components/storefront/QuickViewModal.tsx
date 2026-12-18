@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { X, ShoppingBag, ExternalLink, Check, Package } from 'lucide-react';
 import { useCartStore } from '@/stores/cart.store';
 import { useUxConfig } from '@/lib/ux-config';
+import { trackMarketingEvent } from './MarketingPixelsTracker';
 
 export interface QuickViewProduct {
   id: string;
@@ -87,6 +88,11 @@ export function QuickViewModal({
       price: displayPrice,
       quantity: qty,
       image: displayImage,
+    });
+    trackMarketingEvent('AddToCart', {
+      value: displayPrice * qty,
+      content_name: product.name,
+      content_ids: [product.id],
     });
     setAdded(true);
     setTimeout(() => {

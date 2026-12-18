@@ -73,6 +73,8 @@ const INITIAL_STATE: MarketingPixelsConfig = {
   metaCatalogEnabled: true,
   metaCatalogId: '',
   metaCatalogFeedToken: '',
+  metaCatalogAccessToken: '',
+  metaCatalogAutoPush: true,
   metaCatalogIncludeOutOfStock: true,
   metaCatalogCurrency: 'TND',
   metaCatalogDefaultCategory: 'Home & Garden > Kitchen & Dining > Kitchen Appliances',
@@ -263,6 +265,7 @@ export default function MarketingPixelsSeoPage() {
   const [form, setForm] = useState<MarketingPixelsConfig>(INITIAL_STATE);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideIndex, setGuideIndex] = useState(0);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -319,6 +322,37 @@ export default function MarketingPixelsSeoPage() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSyncMetaCatalog = async () => {
+    setSyncingCatalog(true);
+    try {
+      const res = await fetchApi('/products/meta-catalog/sync', {
+        method: 'POST',
+        body: JSON.stringify({ config: form }),
+      });
+      const r = res?.data || res;
+      if (r?.synced) {
+        setToast({
+          type: 'success',
+          text: `Catalogue Meta synchronisé : ${r.updatedCount} mis à jour, ${r.deletedCount} retiré(s).`,
+        });
+      } else {
+        setToast({
+          type: 'error',
+          text: r?.error
+            ? `API Graph Catalogue : ${r.error} (utilisez sinon l'URL du flux CSV/XML en synchronisation horaire dans Commerce Manager).`
+            : `Synchronisation non exécutée (${r?.skippedReason || 'configuration incomplète'}).`,
+        });
+      }
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        text: err?.message || 'Erreur lors de la synchronisation du catalogue Meta.',
+      });
+    } finally {
+      setSyncingCatalog(false);
     }
   };
 
@@ -656,11 +690,28 @@ export default function MarketingPixelsSeoPage() {
                 />
                 <Input
                   type="password"
-                  label="Jeton Secret Flux CSV (Optionnel)"
+                  label="Jeton Secret Flux CSV / XML (Optionnel)"
                   placeholder="Laisser vide pour accès public ou saisir un secret"
                   value={form.metaCatalogFeedToken || ''}
                   onChange={(e) => setForm((p) => ({ ...p, metaCatalogFeedToken: e.target.value }))}
                 />
+                <Input
+                  type="password"
+                  label="Jeton API Catalogue (Optionnel — catalog_management)"
+                  placeholder="Sinon utilise le Jeton CAPI ci-dessus"
+                  value={form.metaCatalogAccessToken || ''}
+                  onChange={(e) => setForm((p) => ({ ...p, metaCatalogAccessToken: e.target.value }))}
+                />
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E6E1D6]">
+                  <span className="text-xs font-semibold text-[#1D232E]">Push auto produits / prix / stock</span>
+                  <Toggle
+                    compact
+                    size="sm"
+                    ariaLabel="Pousser automatiquement produits prix stock vers Meta Catalog"
+                    checked={form.metaCatalogAutoPush !== false}
+                    onChange={(v) => setForm((p) => ({ ...p, metaCatalogAutoPush: v }))}
+                  />
+                </div>
                 <Input
                   label="Devise Catalogue (ISO 4217)"
                   placeholder="TND"
@@ -691,42 +742,75 @@ export default function MarketingPixelsSeoPage() {
                   (form.canonicalBaseUrl || '').trim().replace(/\/+$/, '') ||
                   (typeof window !== 'undefined' ? window.location.origin : 'https://royalelectro.tn');
                 const tok = String(form.metaCatalogFeedToken || '').trim();
-                const feedUrl = `${origin}/api/v1/products/meta-catalog.csv${
-                  tok && tok !== '********' ? `?token=${encodeURIComponent(tok)}` : ''
-                }`;
+                const tokenQuery = tok && tok !== '********' ? `?token=${encodeURIComponent(tok)}` : '';
+                const csvUrl = `${origin}/api/v1/products/meta-catalog.csv${tokenQuery}`;
+                const xmlUrl = `${origin}/api/v1/products/meta-catalog.xml${tokenQuery}`;
+                const copyFeedUrl = (url: string, label: string) => {
+                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                    navigator.clipboard.writeText(url);
+                    setToast({ text: `URL du flux ${label} copiée.`, type: 'success' });
+                  }
+                };
                 return (
-                  <div className="p-3 rounded-xl bg-white border border-[#E6E1D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        URL du Flux Catalogue Meta (Data Feed)
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-white border border-[#E6E1D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          URL Flux Catalogue Meta — CSV (Recommandé — Sync Horaire)
+                        </div>
+                        <div className="text-xs font-mono text-[#1D232E] truncate">{csvUrl}</div>
                       </div>
-                      <div className="text-xs font-mono text-[#1D232E] truncate">{feedUrl}</div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button type="button" variant="outline" size="sm" onClick={() => copyFeedUrl(csvUrl, 'CSV')}>
+                          Copier CSV
+                        </Button>
+                        <a
+                          href={csvUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-[#FBF6E8] border border-[#E6D6A6] text-xs font-bold text-[#9A7414] hover:bg-[#C59B27] hover:text-white transition"
+                        >
+                          Aperçu CSV
+                        </a>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+
+                    <div className="p-3 rounded-xl bg-white border border-[#E6E1D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          URL Flux Catalogue Meta — XML (RSS 2.0 Google / Meta)
+                        </div>
+                        <div className="text-xs font-mono text-[#1D232E] truncate">{xmlUrl}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button type="button" variant="outline" size="sm" onClick={() => copyFeedUrl(xmlUrl, 'XML')}>
+                          Copier XML
+                        </Button>
+                        <a
+                          href={xmlUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-[#FBF6E8] border border-[#E6D6A6] text-xs font-bold text-[#9A7414] hover:bg-[#C59B27] hover:text-white transition"
+                        >
+                          Aperçu XML
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <p className="text-[11px] text-slate-500">
+                        Correspondance 100% : les <code className="font-mono text-[#1D232E]">id</code> du flux correspondent exactement aux <code className="font-mono text-[#1D232E]">content_ids</code> Pixel &amp; CAPI (<code className="font-mono">ViewContent</code>, <code className="font-mono">AddToCart</code>, <code className="font-mono">Purchase</code>).
+                      </p>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                            navigator.clipboard.writeText(feedUrl);
-                            setToast({
-                              text: 'URL du flux Catalogue Meta copiée.',
-                              type: 'success',
-                            });
-                          }
-                        }}
+                        disabled={syncingCatalog}
+                        onClick={handleSyncMetaCatalog}
                       >
-                        Copier l&apos;URL
+                        <RefreshCw className={cn('w-3.5 h-3.5 mr-1.5', syncingCatalog && 'animate-spin')} />
+                        {syncingCatalog ? 'Synchronisation…' : 'Synchroniser maintenant avec Meta'}
                       </Button>
-                      <a
-                        href={feedUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-[#FBF6E8] border border-[#E6D6A6] text-xs font-bold text-[#9A7414] hover:bg-[#C59B27] hover:text-white transition"
-                      >
-                        Aperçu CSV
-                      </a>
                     </div>
                   </div>
                 );

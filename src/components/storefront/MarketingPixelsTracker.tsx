@@ -31,6 +31,8 @@ export interface MarketingPixelsConfig {
   metaCatalogEnabled?: boolean;
   metaCatalogId?: string;
   metaCatalogFeedToken?: string;
+  metaCatalogAccessToken?: string;
+  metaCatalogAutoPush?: boolean;
   metaCatalogIncludeOutOfStock?: boolean;
   metaCatalogCurrency?: string;
   metaCatalogDefaultCategory?: string;
@@ -177,6 +179,8 @@ const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
   metaCatalogEnabled: true,
   metaCatalogId: '',
   metaCatalogFeedToken: '',
+  metaCatalogAccessToken: '',
+  metaCatalogAutoPush: true,
   metaCatalogIncludeOutOfStock: true,
   metaCatalogCurrency: 'TND',
   metaCatalogDefaultCategory: 'Home & Garden > Kitchen & Dining > Kitchen Appliances',
@@ -464,13 +468,22 @@ export function trackMarketingEvent(
       if (eventName === 'PageView') {
         window.fbq('track', 'PageView', {}, { eventID: eventId });
       } else {
+        const cleanContentIds = Array.isArray(payload?.content_ids)
+          ? payload.content_ids.map((id: any) => String(id || '').trim()).filter(Boolean)
+          : [];
         window.fbq(
           'track',
           eventName,
           {
             ...(value !== undefined ? { value, currency } : {}),
             ...(payload?.content_name ? { content_name: payload.content_name } : {}),
-            ...(payload?.content_ids ? { content_ids: payload.content_ids, content_type: 'product' } : {}),
+            ...(cleanContentIds.length > 0
+              ? {
+                  content_ids: cleanContentIds,
+                  content_type: 'product',
+                  contents: cleanContentIds.map((id: string) => ({ id, quantity: 1 })),
+                }
+              : {}),
           },
           { eventID: eventId },
         );
