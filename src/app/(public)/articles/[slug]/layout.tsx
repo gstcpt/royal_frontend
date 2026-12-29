@@ -56,9 +56,9 @@ export async function generateMetadata({
   const availability = totalStock > 0 ? 'in stock' : 'out of stock';
 
   const rawImg =
-    product.images?.find((im: any) => im.isPrimary)?.url ||
-    product.images?.[0]?.url ||
-    seo.logoUrl;
+    product.images?.find((im: any) => im.isPrimary && !/^data:/i.test(String(im.url || '')))?.url ||
+    product.images?.find((im: any) => !/^data:/i.test(String(im.url || '')))?.url ||
+    (product.images?.length ? `/api/v1/products/${encodeURIComponent(String(product.id))}/feed-image` : seo.logoUrl);
   const imageUrl = rawImg.startsWith('http')
     ? rawImg
     : `${baseOrigin}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;

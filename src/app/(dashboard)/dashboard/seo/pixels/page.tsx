@@ -70,6 +70,7 @@ const INITIAL_STATE: MarketingPixelsConfig = {
   trackPurchase: true,
   trackWishlist: true,
   trackViewContent: true,
+  metaPurchaseTrigger: 'ON_ORDER_SUBMIT',
   metaCatalogEnabled: true,
   metaCatalogId: '',
   metaCatalogFeedToken: '',
@@ -659,6 +660,28 @@ export default function MarketingPixelsSeoPage() {
                 value={form.metaTestEventCode || ''}
                 onChange={(e) => setForm((p) => ({ ...p, metaTestEventCode: e.target.value }))}
               />
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#E6E1D6]">
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-[#1D232E] block">
+                    Déclencher Purchase dès la commande (Navigateur + Serveur dédupliqué)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block">
+                    Recommandé pour l&apos;optimisation Meta Ads (signal temps réel 100%) ; sinon attend la confirmation staff (OrderConfirmed / OrderPending restent actifs).
+                  </span>
+                </div>
+                <Toggle
+                  compact
+                  size="sm"
+                  ariaLabel="Déclencher Purchase immédiatement dès la commande"
+                  checked={(form.metaPurchaseTrigger || 'ON_CONFIRMED') === 'ON_ORDER_SUBMIT'}
+                  onChange={(v) =>
+                    setForm((p) => ({
+                      ...p,
+                      metaPurchaseTrigger: v ? 'ON_ORDER_SUBMIT' : 'ON_CONFIRMED',
+                    }))
+                  }
+                />
+              </div>
             </div>
 
             {/* Dynamic Meta Catalog Feed & Microdata Config */}

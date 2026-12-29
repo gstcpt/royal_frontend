@@ -15,7 +15,7 @@ import { ProductMediaViewer } from '@/components/storefront/ProductMediaViewer';
 import { ProductCard, StorefrontProduct } from '@/components/storefront/ProductCard';
 import { TUNISIAN_GOVERNORATES } from '@/components/storefront/QuickOrderModal';
 import { ShareProductModal } from '@/components/storefront/ShareProductModal';
-import { trackMarketingEvent } from '@/components/storefront/MarketingPixelsTracker';
+import { identifyMetaPixelCustomer, trackMarketingEvent } from '@/components/storefront/MarketingPixelsTracker';
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
 import { useI18nStore } from '@/stores/i18n.store';
 import { CmsElementWrapper, CmsCustomBlockRenderer, CmsViewCodeInjector } from '@/components/storefront/CmsElementRuntime';
@@ -247,6 +247,12 @@ export default function ArticleDetailPage() {
       phone: prev.phone || user.phone || '',
       email: prev.email || user.email || '',
     }));
+    identifyMetaPixelCustomer({
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      email: user.email,
+    });
     let cancelled = false;
     fetch('/api/v1/storefront-cms/my-profile', {
       headers: getCartHeaders(true),
@@ -293,10 +299,13 @@ export default function ArticleDetailPage() {
             price: Number(data.discountPrice || data.sellingPrice || 0),
             image: data.images?.find((img) => img.isPrimary)?.url || data.images?.[0]?.url || '',
           });
+          const viewPrice = Number(data.discountPrice || data.sellingPrice || 0);
           trackMarketingEvent('ViewContent', {
-            value: Number(data.discountPrice || data.sellingPrice || 0),
+            value: viewPrice,
             content_name: data.name,
             content_ids: [data.id],
+            contents: [{ id: data.id, quantity: 1, item_price: viewPrice }],
+            num_items: 1,
           });
           const primaryImg = getSafeImageUrl(
             data.images?.find((img) => img.isPrimary)?.url || data.images?.[0]?.url
@@ -470,6 +479,8 @@ export default function ArticleDetailPage() {
       value: activePrice * quantity,
       content_name: product.name,
       content_ids: [product.id],
+      contents: [{ id: product.id, quantity, item_price: activePrice }],
+      num_items: quantity,
     });
     setAddedToCartToast(true);
     setTimeout(() => setAddedToCartToast(false), 3800);
@@ -579,17 +590,28 @@ export default function ArticleDetailPage() {
           typeof window !== 'undefined' && (window as any).__royalConsent?.categories?.marketing === true,
       };
 
-      const res = await fetch('/api/v1/orders', {
-        method: 'POST',
-        headers: getCartHeaders(true),
-        credentials: 'include',
-        body: JSON.stringify(payload),
+      identifyMetaPixelCustomer({
+        firstName,
+        lastName,
+        phone,
+        email,
+        city,
+        state: destState,
       });
       trackMarketingEvent('InitiateCheckout', {
         value: subtotalTnd,
         currency: 'TND',
         content_name: product.name,
         content_ids: [product.id],
+        contents: [{ id: product.id, quantity, item_price: activePrice }],
+        num_items: quantity,
+      });
+
+      const res = await fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: getCartHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -606,6 +628,8 @@ export default function ArticleDetailPage() {
           value: subtotalTnd,
           transaction_id: data.data.reference,
           content_ids: [product.id],
+          contents: [{ id: product.id, quantity, item_price: activePrice }],
+          num_items: quantity,
         });
         const confirmQuery = proofToken ? `?token=${encodeURIComponent(proofToken)}` : '';
         router.push(`/order-confirmation/${data.data.reference}${confirmQuery}`);

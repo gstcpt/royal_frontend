@@ -28,6 +28,7 @@ export interface MarketingPixelsConfig {
   trackPurchase: boolean;
   trackWishlist: boolean;
   trackViewContent: boolean;
+  metaPurchaseTrigger?: 'ON_ORDER_SUBMIT' | 'ON_CONFIRMED';
   metaCatalogEnabled?: boolean;
   metaCatalogId?: string;
   metaCatalogFeedToken?: string;
@@ -176,6 +177,7 @@ const DEFAULT_PIXELS_CONFIG: MarketingPixelsConfig = {
   trackPurchase: true,
   trackWishlist: true,
   trackViewContent: true,
+  metaPurchaseTrigger: 'ON_ORDER_SUBMIT',
   metaCatalogEnabled: true,
   metaCatalogId: '',
   metaCatalogFeedToken: '',
@@ -193,6 +195,113 @@ function isValidMetaVerificationToken(raw?: string | null): boolean {
 }
 
 const dispatchedPendingOrderEvents = new Set<string>();
+const dispatchedPurchaseOrderEvents = new Set<string>();
+
+export interface MetaAdvancedMatchingInput {
+  email?: string | null;
+  phone?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  externalId?: string | null;
+}
+
+let cachedAdvancedMatching: Record<string, string> = {};
+
+function writePersistentCookie(name: string, value: string, maxAgeSeconds = 90 * 24 * 3600) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  try {
+    const parts = window.location.hostname.split('.').filter(Boolean);
+    const rootDomain = parts.length >= 2 && !/^\d+(\.\d+){3}$/.test(window.location.hostname)
+      ? `; domain=.${parts.slice(-2).join('.')}`
+      : '';
+    document.cookie = `${name}=${encodeURIComponent(value)}; Max-Age=${maxAgeSeconds}; path=/; SameSite=Lax${rootDomain}`;
+  } catch {
+    // Ignore cookie errors
+  }
+}
+
+export function getPersistentExternalId(): string {
+  if (typeof window === 'undefined') return 'ssr';
+  try {
+    const fromCookie = getCookieValue('_royal_xid');
+    const fromStorage = window.localStorage.getItem('royal_meta_xid');
+    const existing = (fromCookie || fromStorage || '').trim();
+    if (existing && /^[A-Za-z0-9_-]{8,96}$/.test(existing)) {
+      if (!fromCookie) writePersistentCookie('_royal_xid', existing);
+      if (!fromStorage) window.localStorage.setItem('royal_meta_xid', existing);
+      return existing;
+    }
+    const rand =
+      typeof window.crypto?.randomUUID === 'function'
+        ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    const generated = `rx_${rand}`;
+    window.localStorage.setItem('royal_meta_xid', generated);
+    writePersistentCookie('_royal_xid', generated);
+    return generated;
+  } catch {
+    return getTelemetrySessionHash();
+  }
+}
+
+function buildAdvancedMatchingPayload(input?: MetaAdvancedMatchingInput): Record<string, string> {
+  const out: Record<string, string> = {
+    ...cachedAdvancedMatching,
+    external_id: String(input?.externalId || getPersistentExternalId()).trim(),
+    country: 'tn',
+  };
+  const em = String(input?.email || '').trim().toLowerCase();
+  if (em && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) out.em = em;
+  let digits = String(input?.phone || '').replace(/\D+/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 8) digits = `216${digits}`;
+  if (digits.length >= 8) out.ph = digits;
+  const normText = (v?: string | null) =>
+    String(v || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
+  const fn = normText(input?.firstName);
+  const ln = normText(input?.lastName);
+  const ct = normText(input?.city);
+  const st = normText(input?.state);
+  const country = normText(input?.country).slice(0, 2);
+  if (fn) out.fn = fn;
+  if (ln) out.ln = ln;
+  if (ct) out.ct = ct;
+  if (st) out.st = st;
+  if (country) out.country = country;
+  cachedAdvancedMatching = out;
+  return out;
+}
+
+/**
+ * Updates Meta Pixel in-browser Advanced Matching (`fbq('init', pixelId, userData)`).
+ * Meta's JS SDK automatically SHA-256 hashes PII fields before leaving the browser.
+ */
+export function identifyMetaPixelCustomer(input?: MetaAdvancedMatchingInput) {
+  if (typeof window === 'undefined') return;
+  const userData = buildAdvancedMatchingPayload(input);
+  const cfg = window.__royalPixelsConfig;
+  if (
+    hasConsent('marketing') &&
+    cfg?.metaPixelEnabled &&
+    cfg?.metaPixelId?.trim() &&
+    typeof window.fbq === 'function'
+  ) {
+    try {
+      const id = cfg.metaPixelId.trim().replace(/'/g, '');
+      window.fbq('init', id, userData);
+    } catch {
+      // Non-blocking Advanced Matching update
+    }
+  }
+}
 
 function buildMarketingEventId(eventName: string, payload?: Record<string, any>): string {
   if (payload?.eventId) return String(payload.eventId);
@@ -224,7 +333,7 @@ export function ensureMarketingPixelsInitialized(cfg: MarketingPixelsConfig) {
     if (typeof window.fbq === 'function' && (window as any).__royalMetaInitId !== id) {
       (window as any).__royalMetaInitId = id;
       window.fbq('consent', 'grant');
-      window.fbq('init', id);
+      window.fbq('init', id, buildAdvancedMatchingPayload());
     }
   }
 
@@ -348,7 +457,7 @@ function sendInternalTelemetry(payload: {
       ...(payload.metadata || {}),
       fbp: getValidMetaFbp(payload.metadata?.fbp || getCookieValue('_fbp') || cachedParamBuilderParams.fbp),
       fbc: getValidMetaFbc(payload.metadata?.fbc || getCookieValue('_fbc') || cachedParamBuilderParams.fbc),
-      external_id: payload.metadata?.external_id || getTelemetrySessionHash(),
+      external_id: payload.metadata?.external_id || getPersistentExternalId(),
     };
     const body = JSON.stringify({
       sessionHash: getTelemetrySessionHash(),
@@ -379,8 +488,10 @@ export function trackMarketingEvent(
   payload?: Record<string, any>,
 ) {
   if (typeof window === 'undefined') return;
-  // Standard "Purchase" is dispatched server-side (CAPI + TrafficEvent) strictly once CONFIRMED.
-  // At checkout submission (PENDING), emit custom browser event "OrderPending" deduplicated with server CAPI.
+  // Purchase timing:
+  // - If metaPurchaseTrigger === 'ON_ORDER_SUBMIT': fires standard Browser Purchase (purchase_<REF>) deduplicated 1:1
+  //   with server CAPI Purchase immediately at checkout submit, PLUS OrderPending custom milestone.
+  // - If metaPurchaseTrigger === 'ON_CONFIRMED': emits custom browser OrderPending; Purchase fires server-side once CONFIRMED.
   if (eventName === 'Purchase') {
     const marketingAllowed = hasConsent('marketing');
     const cfg = window.__royalPixelsConfig;
@@ -393,28 +504,47 @@ export function trackMarketingEvent(
     ) {
       try {
         const orderRef = String(payload?.transaction_id || '').trim();
+        const val = payload?.value !== undefined ? Number(payload.value) : undefined;
+        const cleanIds = Array.isArray(payload?.content_ids)
+          ? payload.content_ids.map((id: any) => String(id || '').trim()).filter(Boolean)
+          : [];
+        const cleanContents = Array.isArray(payload?.contents) && payload.contents.length > 0
+          ? payload.contents.map((c: any) => ({
+              id: String(c.id || '').trim(),
+              quantity: Math.max(1, Number(c.quantity || 1)),
+              ...(c.item_price !== undefined ? { item_price: Number(c.item_price) } : {}),
+            }))
+          : cleanIds.map((id: string) => ({ id, quantity: 1 }));
+        const numItems =
+          payload?.num_items !== undefined
+            ? Number(payload.num_items)
+            : cleanContents.reduce((s: number, c: any) => s + Number(c.quantity || 1), 0);
+
+        const sharedParams = {
+          ...(val !== undefined && Number.isFinite(val) ? { value: val, currency: payload?.currency || 'TND' } : {}),
+          ...(orderRef ? { order_id: orderRef } : {}),
+          ...(cleanIds.length > 0
+            ? { content_ids: cleanIds, content_type: 'product', contents: cleanContents, num_items: numItems }
+            : {}),
+        };
+
+        if (cfg.metaPurchaseTrigger === 'ON_ORDER_SUBMIT') {
+          const purchaseEventId = orderRef
+            ? `purchase_${orderRef}`
+            : buildMarketingEventId('Purchase', payload);
+          if (!orderRef || !dispatchedPurchaseOrderEvents.has(purchaseEventId)) {
+            if (orderRef) dispatchedPurchaseOrderEvents.add(purchaseEventId);
+            window.fbq('track', 'Purchase', sharedParams, { eventID: purchaseEventId });
+          }
+        }
+
         const pendingEventId = orderRef
           ? `order_pending_${orderRef}`
           : buildMarketingEventId('OrderPending', payload);
-        if (orderRef && dispatchedPendingOrderEvents.has(pendingEventId)) {
-          return;
+        if (!orderRef || !dispatchedPendingOrderEvents.has(pendingEventId)) {
+          if (orderRef) dispatchedPendingOrderEvents.add(pendingEventId);
+          window.fbq('trackCustom', 'OrderPending', sharedParams, { eventID: pendingEventId });
         }
-        if (orderRef) {
-          dispatchedPendingOrderEvents.add(pendingEventId);
-        }
-        const val = payload?.value !== undefined ? Number(payload.value) : undefined;
-        window.fbq(
-          'trackCustom',
-          'OrderPending',
-          {
-            ...(val !== undefined && Number.isFinite(val) ? { value: val, currency: payload?.currency || 'TND' } : {}),
-            ...(orderRef ? { order_id: orderRef } : {}),
-            ...(Array.isArray(payload?.content_ids) && payload.content_ids.length > 0
-              ? { content_ids: payload.content_ids, content_type: 'product' }
-              : {}),
-          },
-          { eventID: pendingEventId },
-        );
       } catch {
         // Non-blocking pixel call
       }
@@ -471,6 +601,14 @@ export function trackMarketingEvent(
         const cleanContentIds = Array.isArray(payload?.content_ids)
           ? payload.content_ids.map((id: any) => String(id || '').trim()).filter(Boolean)
           : [];
+        const cleanContents =
+          Array.isArray(payload?.contents) && payload.contents.length > 0
+            ? payload.contents
+            : cleanContentIds.map((id: string) => ({ id, quantity: 1 }));
+        const numItems =
+          payload?.num_items !== undefined
+            ? Number(payload.num_items)
+            : cleanContents.reduce((s: number, c: any) => s + Number(c.quantity || 1), 0);
         window.fbq(
           'track',
           eventName,
@@ -481,7 +619,8 @@ export function trackMarketingEvent(
               ? {
                   content_ids: cleanContentIds,
                   content_type: 'product',
-                  contents: cleanContentIds.map((id: string) => ({ id, quantity: 1 })),
+                  contents: cleanContents,
+                  num_items: numItems,
                 }
               : {}),
           },

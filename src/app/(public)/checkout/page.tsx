@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useCartStore } from '@/stores/cart.store';
 import { useI18nStore } from '@/stores/i18n.store';
 import { getCartHeaders, getSafeImageUrl } from '@/lib/cart-session';
-import { trackMarketingEvent } from '@/components/storefront/MarketingPixelsTracker';
+import { identifyMetaPixelCustomer, trackMarketingEvent } from '@/components/storefront/MarketingPixelsTracker';
 import { TUNISIAN_GOVERNORATES } from '@/components/storefront/QuickOrderModal';
 import { StorefrontPageHeader } from '@/components/storefront/StorefrontPageHeader';
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
@@ -209,6 +209,14 @@ export default function CheckoutPage() {
       value: estTotal,
       currency: 'TND',
       content_ids: items.map((it: any) => it.productId || it.variantId).filter(Boolean),
+      contents: items
+        .filter((it: any) => it.productId || it.variantId)
+        .map((it: any) => ({
+          id: String(it.productId || it.variantId),
+          quantity: Math.max(1, Number(it.quantity || 1)),
+          item_price: Number(it.unitPrice || 0),
+        })),
+      num_items: items.reduce((s, it) => s + Number(it.quantity || 1), 0),
     });
   }, [items]);
 
@@ -449,6 +457,16 @@ export default function CheckoutPage() {
         marketingConsent: window.__royalConsent?.categories?.marketing === true,
       };
 
+      identifyMetaPixelCustomer({
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        phone: formData.phone,
+        email: formData.email,
+        city: formData.city,
+        state: formData.state,
+        country: formData.country,
+      });
+
       const res = await fetch('/api/v1/orders', {
         method: 'POST',
         headers: getCartHeaders(true),
@@ -471,6 +489,14 @@ export default function CheckoutPage() {
             value: Number(data.data?.totalAmount ?? finalTotal ?? orderTotal),
             transaction_id: data.data.reference,
             content_ids: items.map((it) => it.productId || it.variantId),
+            contents: items
+              .filter((it) => it.productId || it.variantId)
+              .map((it) => ({
+                id: String(it.productId || it.variantId),
+                quantity: Math.max(1, Number(it.quantity || 1)),
+                item_price: Number(it.unitPrice || 0),
+              })),
+            num_items: items.reduce((s, it) => s + Number(it.quantity || 1), 0),
           });
         }
         await useCartStore.getState().clearCart();

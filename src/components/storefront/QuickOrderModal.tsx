@@ -25,7 +25,7 @@ import { useI18nStore } from '@/stores/i18n.store';
 import { getCartHeaders, getSafeImageUrl } from '@/lib/cart-session';
 import { formatTndCurrency } from '@/lib/utils';
 import { getFormFields, useFormsConfig } from '@/lib/forms-config';
-import { trackMarketingEvent } from './MarketingPixelsTracker';
+import { identifyMetaPixelCustomer, trackMarketingEvent } from './MarketingPixelsTracker';
 import type { StorefrontProduct, StorefrontVariant } from './ProductCard';
 
 export const TUNISIAN_GOVERNORATES = [
@@ -459,6 +459,23 @@ export function QuickOrderModal({
         marketingConsent: window.__royalConsent?.categories?.marketing === true,
       };
 
+      identifyMetaPixelCustomer({
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        phone: formData.phone,
+        email: formData.email,
+        city: formData.city,
+        state: formData.state,
+      });
+      trackMarketingEvent('InitiateCheckout', {
+        value: subtotalAfterDiscount,
+        currency: 'TND',
+        content_name: product.name,
+        content_ids: [product.id],
+        contents: [{ id: product.id, quantity, item_price: unitPrice }],
+        num_items: quantity,
+      });
+
       const res = await fetch('/api/v1/orders', {
         method: 'POST',
         headers: getCartHeaders(true),
@@ -479,6 +496,8 @@ export function QuickOrderModal({
           value: subtotalAfterDiscount,
           transaction_id: data.data.reference,
           content_ids: [product.id],
+          contents: [{ id: product.id, quantity, item_price: unitPrice }],
+          num_items: quantity,
         });
 
         if (selectedGatewayCode === 'FLOUCI') {
