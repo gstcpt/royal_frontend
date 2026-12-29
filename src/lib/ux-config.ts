@@ -48,14 +48,31 @@ export const DEFAULT_UX_CONFIG: UxExperienceConfig = {
   savedFilterPresets: { enabled: true },
 };
 
+let cachedGrowthPayload: any = null;
 let cachedUx: UxExperienceConfig | null = null;
+let inFlightGrowthPromise: Promise<any> | null = null;
+
+export function fetchPublicGrowthExperiences(): Promise<any> {
+  if (cachedGrowthPayload) return Promise.resolve(cachedGrowthPayload);
+  if (!inFlightGrowthPromise) {
+    inFlightGrowthPromise = fetchApi('/storefront-cms/public-growth-experiences')
+      .then((res: any) => {
+        cachedGrowthPayload = res;
+        return res;
+      })
+      .finally(() => {
+        inFlightGrowthPromise = null;
+      });
+  }
+  return inFlightGrowthPromise;
+}
 
 export function useUxConfig(): UxExperienceConfig {
   const [ux, setUx] = useState<UxExperienceConfig>(cachedUx || DEFAULT_UX_CONFIG);
 
   useEffect(() => {
     let active = true;
-    fetchApi('/storefront-cms/public-growth-experiences')
+    fetchPublicGrowthExperiences()
       .then((res: any) => {
         if (!active) return;
         const incoming = res?.data?.ux ?? res?.ux;

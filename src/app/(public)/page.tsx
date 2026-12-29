@@ -4,19 +4,19 @@ import { StorefrontProduct } from '@/components/storefront/ProductCard';
 import { getSafeImageUrl } from '@/lib/cart-session';
 import { resolveServerApiBase } from '@/lib/seo-server';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 async function getStorefrontData() {
   const backendInternal = resolveServerApiBase();
 
   try {
     const [catRes, newRes, popRes, promoRes, bestRes, brandRes] = await Promise.all([
-      fetch(`${backendInternal}/categories?tree=false`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?sortBy=newest&limit=24&compact=true`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?sortBy=popular&limit=24&compact=true`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?collection=promo&limit=24&compact=true`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/products/storefront?sortBy=bestsellers&limit=24&compact=true`, { cache: 'no-store' }),
-      fetch(`${backendInternal}/brands`, { cache: 'no-store' }),
+      fetch(`${backendInternal}/categories?tree=false`, { next: { revalidate: 30 } }),
+      fetch(`${backendInternal}/products/storefront?sortBy=newest&limit=16&compact=true`, { next: { revalidate: 30 } }),
+      fetch(`${backendInternal}/products/storefront?sortBy=popular&limit=16&compact=true`, { next: { revalidate: 30 } }),
+      fetch(`${backendInternal}/products/storefront?collection=promo&limit=16&compact=true`, { next: { revalidate: 30 } }),
+      fetch(`${backendInternal}/products/storefront?sortBy=bestsellers&limit=16&compact=true`, { next: { revalidate: 30 } }),
+      fetch(`${backendInternal}/brands`, { next: { revalidate: 30 } }),
     ]);
 
     const parseProducts = async (res: Response): Promise<StorefrontProduct[]> => {
