@@ -20,10 +20,40 @@ import { formatCurrency } from '@/lib/utils';
 import { useCartStore } from '@/stores/cart.store';
 import { useI18nStore } from '@/stores/i18n.store';
 
+function getProductRealVideoUrl(p: StorefrontProduct): string | null {
+  const candidates: string[] = [];
+  const raw = p as any;
+  if (typeof raw?.videoUrl === 'string') candidates.push(raw.videoUrl);
+  if (typeof p.dimensionsJson?.videoUrl === 'string') candidates.push(p.dimensionsJson.videoUrl);
+  if (Array.isArray(raw?.videos)) {
+    raw.videos.forEach((v: unknown) => {
+      if (typeof v === 'string') candidates.push(v);
+    });
+  }
+  if (Array.isArray(p.images)) {
+    p.images.forEach((v: unknown) => {
+      if (typeof v === 'string') candidates.push(v);
+    });
+  }
+  for (const url of candidates) {
+    if (/\.(mp4|webm)(\?.*)?$/i.test(url.trim())) {
+      return url.trim();
+    }
+  }
+  return null;
+}
+
 export function HomeReelsStoriesSection({ products }: { products: StorefrontProduct[] }) {
   const { locale } = useI18nStore();
-  const [activeReel, setActiveReel] = useState<StorefrontProduct | null>(null);
-  const reelProducts = useMemo(() => (products || []).slice(0, 8), [products]);
+  const [activeReel, setActiveReel] = useState<{ product: StorefrontProduct; videoUrl: string } | null>(null);
+  const reelProducts = useMemo(
+    () =>
+      (products || [])
+        .map((p) => ({ product: p, videoUrl: getProductRealVideoUrl(p) }))
+        .filter((item): item is { product: StorefrontProduct; videoUrl: string } => Boolean(item.videoUrl))
+        .slice(0, 8),
+    [products]
+  );
   if (reelProducts.length === 0) return null;
 
   return (
@@ -31,17 +61,17 @@ export function HomeReelsStoriesSection({ products }: { products: StorefrontProd
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-20 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-[var(--royal-gold-dark)]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[var(--royal-gold-dark)]">
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>{locale === 'ar' ? 'قصص وفيديوهات المنتجات' : 'Stories & Vidéos Produits'}</span>
+              <span>{locale === 'ar' ? 'فيديوهات المنتجات' : 'Démos Vidéo Produits'}</span>
             </span>
-            <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-[var(--royal-ink)] mt-1">
-              {locale === 'ar' ? 'اكتشف أجهزتنا في الميدان' : 'Reels & Démos en Direct'}
+            <h2 className="font-heading text-2xl sm:text-3xl font-semibold text-[var(--royal-ink)] mt-1">
+              {locale === 'ar' ? 'اكتشف أجهزتنا بالفيديو' : 'Vidéos & Démonstrations'}
             </h2>
           </div>
           <Link
             href="/articles"
-            className="text-xs font-bold text-[#9A7414] hover:text-[#1D232E] inline-flex items-center gap-1"
+            className="text-xs font-medium text-[#9A7414] hover:text-[#1D232E] inline-flex items-center gap-1"
           >
             <span>{locale === 'ar' ? 'كل المنتجات' : 'Tout explorer'}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -49,7 +79,7 @@ export function HomeReelsStoriesSection({ products }: { products: StorefrontProd
         </div>
 
         <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory">
-          {reelProducts.map((p, idx) => {
+          {reelProducts.map(({ product: p, videoUrl }) => {
             const price = Number(p.discountPrice || p.sellingPrice || 0);
             const img = getSafeImageUrl(p.primaryImage);
             return (
@@ -57,17 +87,21 @@ export function HomeReelsStoriesSection({ products }: { products: StorefrontProd
                 key={p.id}
                 className="shrink-0 w-[180px] sm:w-[210px] snap-start group relative rounded-3xl overflow-hidden border border-[#E6E1D6] bg-neutral-900 aspect-[9/14] shadow-sm hover:shadow-xl transition-all"
               >
-                <img
-                  src={img}
-                  alt={p.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+                <video
+                  src={videoUrl}
+                  poster={img}
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-cover opacity-90"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/30" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25 pointer-events-none" />
 
                 <button
                   type="button"
-                  onClick={() => setActiveReel(p)}
-                  aria-label={`Lire la story ${p.name}`}
+                  onClick={() => setActiveReel({ product: p, videoUrl })}
+                  aria-label={`Lire la vidéo ${p.name}`}
                   className="absolute inset-x-0 top-0 bottom-20 flex items-center justify-center cursor-pointer"
                 >
                   <span className="w-12 h-12 rounded-full bg-white/90 text-[#1D232E] shadow-lg flex items-center justify-center group-hover:scale-110 transition-transform ring-4 ring-white/30">
@@ -75,21 +109,16 @@ export function HomeReelsStoriesSection({ products }: { products: StorefrontProd
                   </span>
                 </button>
 
-                <span className="absolute top-3 start-3 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-white text-[10px] font-mono font-bold">
-                  0:{15 + idx * 4}
-                </span>
-                <span className="absolute top-3 end-3 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white/70" />
-
                 <Link
                   href={`/articles/${p.slug}`}
                   className="absolute inset-x-2.5 bottom-2.5 rounded-2xl bg-white/95 backdrop-blur-md p-2.5 shadow-md hover:bg-white transition block"
                 >
-                  <div className="text-[11px] font-bold text-[#1D232E] line-clamp-1">{p.name}</div>
+                  <div className="text-[11px] font-semibold text-[#1D232E] line-clamp-1">{p.name}</div>
                   <div className="flex items-center justify-between mt-1">
-                    <span className="text-xs font-mono font-black text-[var(--royal-primary)]">
+                    <span className="text-xs font-mono font-semibold text-[var(--royal-primary)]">
                       {formatCurrency(price, 'TND')}
                     </span>
-                    <span className="text-[10px] font-bold text-slate-600 inline-flex items-center gap-0.5">
+                    <span className="text-[10px] font-medium text-slate-600 inline-flex items-center gap-0.5">
                       Voir <ChevronRight className="w-3 h-3" />
                     </span>
                   </div>
@@ -117,32 +146,29 @@ export function HomeReelsStoriesSection({ products }: { products: StorefrontProd
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="aspect-[9/12] bg-neutral-100 relative overflow-hidden">
-              <img
-                src={getSafeImageUrl(activeReel.primaryImage)}
-                alt={activeReel.name}
-                className="w-full h-full object-cover animate-pulse"
-                style={{ animationDuration: '6s' }}
+            <div className="aspect-[9/12] bg-neutral-950 relative overflow-hidden">
+              <video
+                src={activeReel.videoUrl}
+                poster={getSafeImageUrl(activeReel.product.primaryImage)}
+                controls
+                autoPlay
+                playsInline
+                className="w-full h-full object-contain"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-5 text-white">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-amber-300">
-                  {activeReel.sku}
-                </span>
-                <h3 className="font-heading text-lg font-extrabold leading-snug mt-0.5">
-                  {activeReel.name}
-                </h3>
-                <div className="text-base font-mono font-black text-amber-300 mt-1">
-                  {formatCurrency(Number(activeReel.discountPrice || activeReel.sellingPrice || 0), 'TND')}
+            </div>
+            <div className="p-4 flex items-center justify-between gap-2.5 bg-white">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#1D232E] truncate">{activeReel.product.name}</div>
+                <div className="text-xs font-mono font-semibold text-[var(--royal-primary)] mt-0.5">
+                  {formatCurrency(Number(activeReel.product.discountPrice || activeReel.product.sellingPrice || 0), 'TND')}
                 </div>
               </div>
-            </div>
-            <div className="p-4 flex items-center gap-2.5 bg-white">
               <Link
-                href={`/articles/${activeReel.slug}`}
+                href={`/articles/${activeReel.product.slug}`}
                 onClick={() => setActiveReel(null)}
-                className="flex-1 h-10 rounded-xl bg-[var(--royal-primary)] text-[var(--royal-primary-text)] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5"
+                className="shrink-0 px-4 h-10 rounded-xl bg-[var(--royal-primary)] text-[var(--royal-primary-text)] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5"
               >
-                <span>Découvrir l’article</span>
+                <span>Découvrir</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>

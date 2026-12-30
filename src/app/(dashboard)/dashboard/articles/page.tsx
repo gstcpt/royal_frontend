@@ -283,6 +283,36 @@ export default function DashboardArticlesPage() {
 
   // Stock Depot Breakdown Modal
   const [stockModalProduct, setStockModalProduct] = React.useState<ProductItem | null>(null);
+  const [stockModalRows, setStockModalRows] = React.useState<any[]>([]);
+  const [stockModalLoading, setStockModalLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!stockModalProduct) {
+      setStockModalRows([]);
+      return;
+    }
+    let cancelled = false;
+    setStockModalLoading(true);
+    fetchApi(`/inventory/stock?search=${encodeURIComponent(stockModalProduct.sku)}&limit=50`)
+      .then((res) => {
+        if (cancelled) return;
+        const rows = Array.isArray(res) ? res : res?.data?.items || res?.items || res?.data || [];
+        const prodId = stockModalProduct.id;
+        const filtered = Array.isArray(rows)
+          ? rows.filter((r: any) => r?.variant?.productId === prodId || r?.variant?.product?.id === prodId || String(r?.variant?.sku || '').startsWith(stockModalProduct.sku))
+          : [];
+        setStockModalRows(filtered);
+      })
+      .catch(() => {
+        if (!cancelled) setStockModalRows([]);
+      })
+      .finally(() => {
+        if (!cancelled) setStockModalLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stockModalProduct]);
 
   // Delete modal state
   const [productToDelete, setProductToDelete] = React.useState<ProductItem | null>(null);
@@ -1198,7 +1228,7 @@ export default function DashboardArticlesPage() {
     },
     {
       key: 'sellingPrice',
-      header: 'Prix Public',
+      header: 'Prix de Vente',
       sortable: true,
       sortValue: (item) => Number(item.sellingPrice || 0),
       render: (item) => (
@@ -1219,9 +1249,9 @@ export default function DashboardArticlesPage() {
       key: 'stock',
       header: 'Stock Total',
       sortable: true,
-      sortValue: (item) => Number((item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 200),
+      sortValue: (item) => Number((item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 0),
       render: (item) => {
-        const totalStock = Number((item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 200);
+        const totalStock = Number((item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 0);
         const isLow = totalStock <= 3;
 
         return (
@@ -1244,7 +1274,7 @@ export default function DashboardArticlesPage() {
           </button>
         );
       },
-      printRender: (item) => `${(item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 200} unités`,
+      printRender: (item) => `${(item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 0} unités`,
     },
     {
       key: 'variants',
@@ -1793,7 +1823,7 @@ export default function DashboardArticlesPage() {
                     onClick={() => setStockModalProduct(item)}
                     className="font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 transition"
                   >
-                    {(item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 200}{' '}
+                    {(item as any).availableStock ?? item.dimensionsJson?.stockQuantity ?? 0}{' '}
                     unités (voir dépôts)
                   </button>
                 </div>
@@ -2042,8 +2072,8 @@ export default function DashboardArticlesPage() {
                 <span className="text-[10px] text-neutral-400 uppercase font-bold block">
                   Total Disponible
                 </span>
-                <span className="font-heading font-black text-sm text-emerald-800">
-                  {(stockModalProduct as any).availableStock ?? stockModalProduct.dimensionsJson?.stockQuantity ?? 200}{' '}
+                <span className="font-heading font-semibold text-sm text-emerald-800 tabular-nums">
+                  {(stockModalProduct as any).availableStock ?? stockModalProduct.dimensionsJson?.stockQuantity ?? 0}{' '}
                   unités
                 </span>
               </div>
@@ -2054,77 +2084,60 @@ export default function DashboardArticlesPage() {
                 <thead>
                   <tr className="bg-[#FAFBFB] text-neutral-500 font-bold uppercase tracking-wider text-[10px] border-b border-neutral-200">
                     <th className="py-2.5 px-3">Dépôt / Entrepôt</th>
-                    <th className="py-2.5 px-3">Emplacement</th>
+                    <th className="py-2.5 px-3">Emplacement / Variante</th>
                     <th className="py-2.5 px-3 text-right">Disponible</th>
                     <th className="py-2.5 px-3 text-right">Réservé</th>
                     <th className="py-2.5 px-3 text-center">Statut</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 bg-white">
-                  <tr>
-                    <td className="py-3 px-3 font-semibold text-neutral-900">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-3.5 h-3.5 text-neutral-500" />
-                        <div>
-                          <div>Entrepôt Central Principal</div>
-                          <div className="text-[10px] text-neutral-400">Zone Industrielle Charguia II, Tunis</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-neutral-600 text-[11px]">Allée A-04 / R2</td>
-                    <td className="py-3 px-3 text-right font-bold text-neutral-900">
-                      {Math.max(
-                        0,
-                        Number((stockModalProduct as any).availableStock ?? stockModalProduct.dimensionsJson?.stockQuantity ?? 200)
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right text-neutral-400">2</td>
-                    <td className="py-3 px-3 text-center">
-                      <Badge variant="success" size="sm">
-                        En Stock
-                      </Badge>
-                    </td>
-                  </tr>
-
-                  <tr>
-                    <td className="py-3 px-3 font-semibold text-neutral-900">
-                      <div className="flex items-center gap-2">
-                        <Store className="w-3.5 h-3.5 text-neutral-500" />
-                        <div>
-                          <div>Réserve Showroom La Marsa</div>
-                          <div className="text-[10px] text-neutral-400">Avenue Habib Bourguiba, La Marsa</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-neutral-600 text-[11px]">Rayon Vitrine-B</td>
-                    <td className="py-3 px-3 text-right font-bold text-neutral-900">5</td>
-                    <td className="py-3 px-3 text-right text-neutral-400">0</td>
-                    <td className="py-3 px-3 text-center">
-                      <Badge variant="success" size="sm">
-                        En Stock
-                      </Badge>
-                    </td>
-                  </tr>
-
-                  <tr>
-                    <td className="py-3 px-3 font-semibold text-neutral-900">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-3.5 h-3.5 text-neutral-500" />
-                        <div>
-                          <div>Plateforme Régionale Sousse</div>
-                          <div className="text-[10px] text-neutral-400">Zone Portuaire, Sousse</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-neutral-600 text-[11px]">Zone C-12</td>
-                    <td className="py-3 px-3 text-right font-bold text-neutral-900">3</td>
-                    <td className="py-3 px-3 text-right text-neutral-400">1</td>
-                    <td className="py-3 px-3 text-center">
-                      <Badge variant="success" size="sm">
-                        En Stock
-                      </Badge>
-                    </td>
-                  </tr>
+                  {stockModalLoading ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-neutral-400">
+                        Chargement des stocks réels par dépôt...
+                      </td>
+                    </tr>
+                  ) : stockModalRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-neutral-400">
+                        Aucune affectation dépôt enregistrée dans PostgreSQL pour cet article.
+                      </td>
+                    </tr>
+                  ) : (
+                    stockModalRows.map((row: any) => {
+                      const avail = Math.max(0, Number(row.quantity || 0) - Number(row.reservedQty || 0));
+                      const resQty = Math.max(0, Number(row.reservedQty || 0));
+                      return (
+                        <tr key={row.id || `${row.warehouseId}-${row.variantId}`}>
+                          <td className="py-3 px-3 font-semibold text-neutral-900">
+                            <div className="flex items-center gap-2">
+                              <Building2 className="w-3.5 h-3.5 text-neutral-500" />
+                              <div>
+                                <div>{row.warehouse?.name || 'Dépôt principal'}</div>
+                                <div className="text-[10px] text-neutral-400">
+                                  {row.warehouse?.city || row.warehouse?.code || 'Entrepôt'}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 font-mono text-neutral-600 text-[11px]">
+                            {row.locationCode || row.variant?.sku || 'Standard'}
+                          </td>
+                          <td className="py-3 px-3 text-right font-semibold text-neutral-900 tabular-nums">
+                            {avail}
+                          </td>
+                          <td className="py-3 px-3 text-right text-neutral-500 tabular-nums">
+                            {resQty}
+                          </td>
+                          <td className="py-3 px-3 text-center">
+                            <Badge variant={avail > 0 ? 'success' : 'danger'} size="sm">
+                              {avail > 0 ? 'En Stock' : 'Rupture'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -2434,19 +2447,6 @@ export default function DashboardArticlesPage() {
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Coût de Base / Prix d’Achat Fournisseur (TND — Optionnel)"
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    placeholder="Ex: 120.000 (laisser vide si non suivi)"
-                    value={formData.basePrice || ''}
-                    onChange={(e) =>
-                      setFormData({ ...formData, basePrice: parseFloat(e.target.value) || 0 })
-                    }
-                    helperText="Optionnel — utilisé uniquement pour le calcul de marge interne"
-                  />
-
                   <Select
                     label="Taux de TVA Applicable (Taux)"
                     value={String(formData.taxRate)}
@@ -2460,30 +2460,6 @@ export default function DashboardArticlesPage() {
                       { label: 'Exonéré de Taxe 0%', value: '0' },
                     ]}
                   />
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
-                  <span className="text-neutral-500">Marge brute unitaire estimée :</span>
-                  <span className="font-bold text-neutral-900 font-heading">
-                    {formData.basePrice > 0 ? (
-                      <>
-                        {formatTndCurrency(
-                          Math.max(0, formData.sellingPrice - formData.basePrice)
-                        )}{' '}
-                        (
-                        {formData.sellingPrice > 0
-                          ? Math.round(
-                              ((formData.sellingPrice - formData.basePrice) /
-                                formData.sellingPrice) *
-                                100
-                            )
-                          : 0}
-                        %)
-                      </>
-                    ) : (
-                      <span className="text-neutral-500 font-medium">Coût d’achat non renseigné (optionnel)</span>
-                    )}
-                  </span>
                 </div>
               </div>
             )}
@@ -2532,7 +2508,7 @@ export default function DashboardArticlesPage() {
                     <span>Affectation Multi-Entrepôts Dynamique</span>
                   </div>
                   <p className="text-[11px] text-neutral-500 leading-relaxed">
-                    Cet article n'est pas lié à un entrepôt unique figé : il peut être stocké simultanément à l'Entrepôt Central (Charguia II), dans les réserves de nos showrooms (La Marsa, Lac II) ou sur la plateforme de Sousse. La répartition géographique est enregistrée lors de la validation de chaque <strong>Bon d'Entrée</strong>.
+                    Cet article n&apos;est pas lié à un entrepôt unique figé : il peut être stocké simultanément dans vos différents dépôts et réserves showrooms actifs. La répartition par dépôt est mise à jour lors de la validation de chaque <strong>Bon d&apos;Entrée</strong> ou <strong>Transfert</strong>.
                   </p>
                 </div>
 

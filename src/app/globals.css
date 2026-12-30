@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@300;400;500;700&family=Cairo:wght@400;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,12 +6,14 @@
   :root {
     /* ═══════════════════════════════════════════════════════════════
        CENTRALIZED TYPOGRAPHY TOKENS
-       Modify here to update the entire application font in one place
+       Dashboard: Classic Swiss-style Inter (400/500/600)
+       Storefront headings: Cormorant Garamond via .storefront-luxury
        ═══════════════════════════════════════════════════════════════ */
-    --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    --font-heading: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-sans: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-serif-luxury: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-    --font-arabic: 'Cairo', 'Poppins', sans-serif;
+    --font-arabic: var(--font-cairo), 'Cairo', var(--font-inter), sans-serif;
 
     /* ═══════════════════════════════════════════════════════════════
        CENTRALIZED COLOR SYSTEM TOKENS (HSL)
@@ -94,6 +94,7 @@
   html, body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
+    font-synthesis: none;
     overflow-x: clip;
   }
   button, input, select, textarea, optgroup {
@@ -101,6 +102,20 @@
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
+    letter-spacing: -0.015em;
+  }
+  .storefront-luxury {
+    --font-heading: var(--font-serif-luxury);
+  }
+  .storefront-luxury h1,
+  .storefront-luxury h2,
+  .storefront-luxury h3,
+  .storefront-luxury .font-heading {
+    font-family: var(--font-serif-luxury);
+    letter-spacing: -0.01em;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
   }
   .font-heading {
     font-family: var(--font-heading);
@@ -119,8 +134,20 @@
   html[dir='rtl'] h4,
   html[dir='rtl'] h5,
   html[dir='rtl'] h6,
-  html[dir='rtl'] .font-heading {
+  html[dir='rtl'] .font-heading,
+  html[dir='rtl'] .storefront-luxury h1,
+  html[dir='rtl'] .storefront-luxury h2,
+  html[dir='rtl'] .storefront-luxury h3,
+  html[dir='rtl'] .storefront-luxury .font-heading {
     font-family: var(--font-arabic), var(--font-sans);
+  }
+}
+
+@layer utilities {
+  /* Classic restrained luxury weights — prevent blurry synthetic heavy 800/900 weights */
+  .font-black,
+  .font-extrabold {
+    font-weight: 600 !important;
   }
 }
 

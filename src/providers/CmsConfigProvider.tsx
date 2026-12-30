@@ -436,6 +436,7 @@ export interface CmsConfig {
   appName: string;
   logoUrl: string;
   faviconUrl: string;
+  globalFreeDelivery?: boolean;
   freeShippingThreshold: number;
   standardShippingFee: number;
   vatStandard?: number;
@@ -459,6 +460,7 @@ const DEFAULT_CONFIG: CmsConfig = {
   appName: 'Royal',
   logoUrl: '/images/royal-logo.jpg',
   faviconUrl: '/icon.png',
+  globalFreeDelivery: false,
   freeShippingThreshold: 150,
   standardShippingFee: 8,
   vatStandard: 19,

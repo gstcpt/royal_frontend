@@ -78,7 +78,7 @@ export default function InventoryDocumentsPage() {
   const [newType, setNewType] = useState<'ANNUAL' | 'CYCLIC' | 'SPOT'>('CYCLIC');
   const [newScope, setNewScope] = useState<'FULL_WAREHOUSE' | 'AISLE' | 'CUSTOM'>('FULL_WAREHOUSE');
   const [newTarget, setNewTarget] = useState('');
-  const [newManager, setNewManager] = useState('Mohamed Zitouni (ROOT)');
+  const [newManager, setNewManager] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);

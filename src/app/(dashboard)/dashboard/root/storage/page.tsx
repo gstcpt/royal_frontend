@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Image as ImageIcon,
   Compass,
+  Download,
 } from 'lucide-react';
 import {
   Button,
@@ -102,6 +103,7 @@ export default function MediaStorageRootPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; url?: string; message: string } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -199,7 +201,7 @@ export default function MediaStorageRootPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Button variant="outline" size="sm" onClick={() => openGuide(0)}>
             <Compass className="w-3.5 h-3.5 text-[#C59B27]" />
             <span>Guide Configuration</span>
@@ -207,6 +209,42 @@ export default function MediaStorageRootPage() {
           <Button variant="outline" size="sm" onClick={handleTestStorage} isLoading={testing}>
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Tester Stockage</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={downloadingBackup}
+            onClick={async () => {
+              setDownloadingBackup(true);
+              try {
+                const token = typeof window !== 'undefined' ? localStorage.getItem('royal_token') : null;
+                const res = await fetch('/api/v1/storefront-cms/root/vps-backup', {
+                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  credentials: 'include',
+                });
+                if (!res.ok) throw new Error('Échec génération backup VPS.');
+                const blob = await res.blob();
+                const disp = res.headers.get('Content-Disposition') || '';
+                const match = disp.match(/filename="?([^"]+)"?/i);
+                const filename = match?.[1] || `royal_vps_backup_${new Date().toISOString().slice(0, 10)}.zip`;
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                setToastMsg({ text: `Backup complet téléchargé : ${filename}`, type: 'success' });
+              } catch (err: any) {
+                setToastMsg({ text: err?.message || 'Erreur téléchargement backup VPS.', type: 'error' });
+              } finally {
+                setDownloadingBackup(false);
+              }
+            }}
+          >
+            <Download className="w-3.5 h-3.5 text-[#C59B27]" />
+            <span>Backup Complet (.rar/.zip)</span>
           </Button>
           <Button variant="gold" size="sm" onClick={() => handleSave()} isLoading={saving}>
             <Save className="w-3.5 h-3.5" />

@@ -77,6 +77,8 @@ export default function DeliverySettingsPage() {
 
   const [defaultItemWeightKg, setDefaultItemWeightKg] = useState('1');
   const [outOfRangeBehavior, setOutOfRangeBehavior] = useState<'FALLBACK_FIXED' | 'UNAVAILABLE'>('FALLBACK_FIXED');
+  const [globalFreeDelivery, setGlobalFreeDelivery] = useState(false);
+  const [freeShippingThresholdTnd, setFreeShippingThresholdTnd] = useState('150');
   const [applyFreeShippingThreshold, setApplyFreeShippingThreshold] = useState(true);
   const [autoCreateShowroomTransfer, setAutoCreateShowroomTransfer] = useState(true);
   const [defaultTransferAcceptanceMode, setDefaultTransferAcceptanceMode] = useState<'CHOICE' | 'IMMEDIATE' | 'STEP_BY_STEP'>('CHOICE');
@@ -93,6 +95,8 @@ export default function DeliverySettingsPage() {
       if (settingsRes) {
         setDefaultItemWeightKg(String(settingsRes.defaultItemWeightKg ?? 1));
         setOutOfRangeBehavior(settingsRes.outOfRangeBehavior === 'UNAVAILABLE' ? 'UNAVAILABLE' : 'FALLBACK_FIXED');
+        setGlobalFreeDelivery(Boolean(settingsRes.globalFreeDelivery));
+        setFreeShippingThresholdTnd(String(settingsRes.freeShippingThresholdTnd ?? 150));
         setApplyFreeShippingThreshold(settingsRes.applyFreeShippingThreshold !== false);
         setAutoCreateShowroomTransfer(settingsRes.autoCreateShowroomTransfer !== false);
         setDefaultTransferAcceptanceMode(settingsRes.defaultTransferAcceptanceMode || 'CHOICE');
@@ -134,6 +138,8 @@ export default function DeliverySettingsPage() {
         body: JSON.stringify({
           defaultItemWeightKg: Math.max(0.05, Number(defaultItemWeightKg || 1)),
           outOfRangeBehavior,
+          globalFreeDelivery,
+          freeShippingThresholdTnd: Math.max(0, Number(freeShippingThresholdTnd || 0)),
           applyFreeShippingThreshold,
           autoCreateShowroomTransfer,
           defaultTransferAcceptanceMode,
@@ -245,18 +251,44 @@ export default function DeliverySettingsPage() {
 
             <div className="p-3.5 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6] flex items-center justify-between gap-3">
               <div>
-                <p className="font-bold text-neutral-900">Seuil de Livraison Gratuite</p>
+                <p className="font-semibold text-neutral-900">Livraison Gratuite Globale (0.000 TND)</p>
                 <p className="text-[11px] text-neutral-500">
-                  Offre les frais (0 TND) dès que le panier atteint le seuil global CMS.
+                  Activez pour offrir la livraison à 0 DT partout (désactivez pour facturer les tarifs).
                 </p>
               </div>
               <Toggle
                 compact
                 size="sm"
-                checked={applyFreeShippingThreshold}
-                onChange={setApplyFreeShippingThreshold}
-                ariaLabel="Seuil livraison gratuite"
+                checked={globalFreeDelivery}
+                onChange={setGlobalFreeDelivery}
+                ariaLabel="Livraison gratuite globale"
               />
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6] flex items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold text-neutral-900">Seuil de Livraison Gratuite</p>
+                <p className="text-[11px] text-neutral-500">
+                  Offre les frais (0 TND) dès que le panier atteint le seuil TND.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={freeShippingThresholdTnd}
+                  onChange={(e) => setFreeShippingThresholdTnd(e.target.value)}
+                  className="w-24 h-8 px-2.5 rounded-lg border border-[#E6E1D6] bg-white text-xs text-neutral-900"
+                />
+                <Toggle
+                  compact
+                  size="sm"
+                  checked={applyFreeShippingThreshold}
+                  onChange={setApplyFreeShippingThreshold}
+                  ariaLabel="Seuil livraison gratuite"
+                />
+              </div>
             </div>
           </div>
 

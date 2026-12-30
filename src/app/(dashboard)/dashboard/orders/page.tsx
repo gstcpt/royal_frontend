@@ -280,6 +280,49 @@ export default function DashboardOrdersPage() {
     loadOrders();
   }, [loadOrders]);
 
+  const handleStepperTransition = async (targetStatus: string) => {
+    if (!selectedOrder || !targetStatus || targetStatus === selectedOrder.status) return;
+    setIsUpdatingStatus(true);
+    try {
+      const res = await fetchApi(`/orders/${selectedOrder.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: targetStatus,
+          comment: statusComment.trim() || `Transition rapide vers ${targetStatus}`,
+        }),
+      });
+      if (res?.pendingApproval) {
+        const prevOrder = selectedOrder;
+        showFeedback(
+          'success',
+          res.message || `Modification de ${prevOrder.reference} envoyée pour approbation (Haut Rang).`
+        );
+        setSelectedOrder({ ...prevOrder, pendingEdit: res.order?.guestData?.pendingEdit || { nextStatus: targetStatus } });
+        await loadOrders();
+        return;
+      }
+      const updatedOrder = { ...selectedOrder, status: targetStatus };
+      setSelectedOrder(updatedOrder);
+      setNextStatus(targetStatus);
+      setStatusComment('');
+      showFeedback('success', `Commande ${selectedOrder.reference} passée au statut ${targetStatus}.`);
+      await loadOrders();
+      if (targetStatus === 'DELIVERED' && selectedOrder.status !== 'DELIVERED') {
+        const cleanEmail =
+          selectedOrder.customerEmail && selectedOrder.customerEmail !== '—' ? selectedOrder.customerEmail : '';
+        setEmailPromptOrder(updatedOrder);
+        setEmailRecipient(cleanEmail);
+        setSendInvoiceChecked(true);
+        setSendBlChecked(true);
+        setEmailCustomNote('');
+      }
+    } catch (err: any) {
+      showFeedback('error', err?.message || 'Impossible de faire progresser le statut.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
   const openOrderModal = (order: OrderMasterItem) => {
     setSelectedOrder(order);
     setNextStatus(order.status);
@@ -949,6 +992,76 @@ export default function DashboardOrdersPage() {
                 </div>
               </div>
             )}
+
+            {/* 1-Screen Order Stepper (Confirmer -> Colis & BS -> Livraison BL -> Livrer & Encaisser) */}
+            {!['CANCELLED', 'FAILED', 'RETURNED'].includes(selectedOrder.status) && (() => {
+              const steps = [
+                { key: 'PENDING', label: '1. Reçue', sub: 'En attente' },
+                { key: 'CONFIRMED', label: '2. Confirmée', sub: 'Facture + BS' },
+                { key: 'PREPARING', label: '3. Préparée', sub: 'Colis & Stock' },
+                { key: 'SHIPPED', label: '4. Expédiée', sub: 'BL Transport' },
+                { key: 'DELIVERED', label: '5. Livrée', sub: 'Encaissée' },
+              ];
+              const statusRank: Record<string, number> = {
+                PENDING: 0,
+                CONFIRMED: 1,
+                PROCESSING: 2,
+                PREPARING: 2,
+                READY_FOR_SHIPMENT: 2,
+                SHIPPED: 3,
+                OUT_FOR_DELIVERY: 3,
+                DELIVERED: 4,
+              };
+              const curIdx = statusRank[selectedOrder.status] ?? 0;
+              return (
+                <div className="p-4 rounded-2xl bg-[#FBF9F4] border border-[#E6E1D6] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A7414]">
+                      Parcours Rapide Commande (1-Écran)
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <Link href="/dashboard/stock-out" className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E1D6] hover:border-[#C59B27] text-slate-700 font-medium transition">
+                        Bon de Sortie
+                      </Link>
+                      <Link href="/dashboard/deliveries" className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E1D6] hover:border-[#C59B27] text-slate-700 font-medium transition">
+                        Bon de Livraison
+                      </Link>
+                      <Link href="/dashboard/invoices" className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E1D6] hover:border-[#C59B27] text-slate-700 font-medium transition">
+                        Factures
+                      </Link>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {steps.map((st, idx) => {
+                      const done = idx <= curIdx;
+                      const isNext = idx === curIdx + 1;
+                      return (
+                        <button
+                          key={st.key}
+                          type="button"
+                          disabled={isUpdatingStatus || idx === curIdx}
+                          onClick={() => handleStepperTransition(st.key)}
+                          className={`text-left p-2.5 rounded-xl border transition ${
+                            idx === curIdx
+                              ? 'bg-[var(--royal-primary)] text-white border-[var(--royal-gold-dark)] shadow-xs'
+                              : done
+                              ? 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:border-emerald-400 cursor-pointer'
+                              : isNext
+                              ? 'bg-white text-slate-900 border-[#C59B27] hover:bg-[#FBF6E8] cursor-pointer shadow-2xs'
+                              : 'bg-white/70 text-slate-500 border-[#EAE6DC] hover:border-[#C59B27] cursor-pointer'
+                          }`}
+                        >
+                          <div className="text-[11px] font-semibold leading-tight">{st.label}</div>
+                          <div className={`text-[10px] mt-0.5 ${idx === curIdx ? 'text-white/85' : 'text-slate-500'}`}>
+                            {isNext ? `Cliquer → ${st.sub}` : st.sub}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Status Workflow Bar */}
             <form

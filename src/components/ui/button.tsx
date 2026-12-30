@@ -30,7 +30,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-bold tracking-normal transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[var(--royal-primary)] focus:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99] select-none';
+      'inline-flex items-center justify-center font-semibold tracking-normal transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[var(--royal-primary)] focus:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99] select-none';
 
     const variants = {
       primary:

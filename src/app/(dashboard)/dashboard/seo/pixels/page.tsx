@@ -673,7 +673,7 @@ export default function MarketingPixelsSeoPage() {
                   compact
                   size="sm"
                   ariaLabel="Déclencher Purchase immédiatement dès la commande"
-                  checked={(form.metaPurchaseTrigger || 'ON_CONFIRMED') === 'ON_ORDER_SUBMIT'}
+                  checked={form.metaPurchaseTrigger !== 'ON_CONFIRMED'}
                   onChange={(v) =>
                     setForm((p) => ({
                       ...p,

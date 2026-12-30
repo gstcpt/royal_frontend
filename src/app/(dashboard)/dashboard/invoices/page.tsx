@@ -91,14 +91,14 @@ export default function InvoicesPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cfgRes, ordList, whRes, rawProds] = await Promise.all([
-        fetchApi('/storefront-cms/sys-config/invoicesList').catch(() => null),
+      const [erpRes, ordList, whRes, rawProds] = await Promise.all([
+        fetchApi('/storefront-cms/erp/invoices').catch(() => null),
         fetchAllPaginated<any>('/orders', 200).then((r) => r.items).catch(() => []),
         fetchApi('/warehouses').catch(() => []),
         fetchAllPaginated<any>('/products?status=ACTIVE', 200).then((r) => r.items).catch(() => []),
       ]);
 
-      const cfgList = cfgRes?.value || cfgRes?.data?.value || [];
+      const cfgList = Array.isArray(erpRes) ? erpRes : erpRes?.data || [];
       setInvoices(Array.isArray(cfgList) ? cfgList : []);
 
       setOrders(Array.isArray(ordList) ? ordList : []);
@@ -210,36 +210,20 @@ export default function InvoicesPage() {
   const handleStatusUpdate = async (inv: InvoiceItem, nextStatus: InvoiceItem['status'], syncStock: boolean) => {
     setSaving(true);
     try {
-      let stockApplied = Boolean(inv.stockApplied);
-      if (syncStock && nextStatus === 'PAID' && !stockApplied) {
-        await fetchApi('/storefront-cms/stock-lifecycle/apply', {
-          method: 'POST',
-          body: JSON.stringify({
-            docType: 'FACT',
-            docReference: inv.invoiceNumber,
-            warehouseId: inv.warehouseId || warehouses[0]?.id,
-            restore: false,
-            items: inv.lines.map((l) => ({
-              variantId: l.variantId,
-              sku: l.sku,
-              quantity: l.quantity,
-            })),
-          }),
-        });
-        stockApplied = true;
-      }
-
+      await fetchApi(`/storefront-cms/erp/invoices/${encodeURIComponent(inv.id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadData();
       const updated: InvoiceItem = {
         ...inv,
         status: nextStatus,
-        stockApplied,
+        stockApplied: true,
         paidAt: nextStatus === 'PAID' ? new Date().toISOString() : inv.paidAt,
       };
-      const nextList = invoices.map((i) => (i.id === inv.id ? updated : i));
-      await persistInvoices(nextList);
       setSelectedInvoice(updated);
       setFeedbackMessage({
-        text: `Facture ${inv.invoiceNumber} mise à jour (${nextStatus})${syncStock && nextStatus === 'PAID' ? ' avec décrémentation stock.' : '.'}`,
+        text: `Facture ${inv.invoiceNumber} mise à jour dans PostgreSQL (${nextStatus}).`,
         type: 'success',
       });
     } catch (err: any) {

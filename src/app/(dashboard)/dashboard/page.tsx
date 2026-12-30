@@ -98,6 +98,7 @@ export default function DashboardPage() {
     !isWebsiteManager;
 
   const [userDash, setUserDash] = useState<UserDashboardPayload | null>(null);
+  const [healthInfo, setHealthInfo] = useState<{ status?: string; dbStatus?: string; uptimeSec?: number; memoryMb?: number } | null>(null);
   const [kpis, setKpis] = useState<DashboardKpis>({
     articlesCount: 0,
     categoriesCount: 0,
@@ -128,6 +129,21 @@ export default function DashboardPage() {
           const d = res?.data || res;
           if (d && typeof d.articlesCount === 'number') {
             setKpis(d);
+          }
+        })
+        .catch(() => null);
+    }
+    if (isRoot) {
+      fetchApi('/health')
+        .then((res) => {
+          const h = res?.data || res;
+          if (h) {
+            setHealthInfo({
+              status: h.status,
+              dbStatus: h.services?.database,
+              uptimeSec: typeof h.uptime === 'number' ? Math.round(h.uptime) : undefined,
+              memoryMb: h.services?.memoryUsage?.rssMb,
+            });
           }
         })
         .catch(() => null);
@@ -247,27 +263,27 @@ export default function DashboardPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {canSeeArticles ? (
-              <Link href="/dashboard/articles" className="bg-white p-6 rounded-3xl border border-neutral-200 hover:border-neutral-900 transition shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <Link href="/dashboard/articles" className="bg-white p-5 rounded-2xl border border-[#EAE6DC] hover:border-[var(--royal-primary)] transition shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Articles Actifs</span>
                   <span className="p-2 bg-amber-50 text-amber-700 rounded-xl">
                     <Package className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.articlesCount}
                 </div>
                 <div className="text-[11px] text-neutral-400">Références en ligne sur le catalogue</div>
               </Link>
             ) : (
-              <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <div className="bg-white p-5 rounded-2xl border border-[#EAE6DC] shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Articles Actifs</span>
                   <span className="p-2 bg-amber-50 text-amber-700 rounded-xl">
                     <Package className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.articlesCount}
                 </div>
                 <div className="text-[11px] text-neutral-400">Références en ligne sur le catalogue</div>
@@ -275,68 +291,68 @@ export default function DashboardPage() {
             )}
 
             {canSeeCategories ? (
-              <Link href="/dashboard/categories" className="bg-white p-6 rounded-3xl border border-neutral-200 hover:border-neutral-900 transition shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <Link href="/dashboard/categories" className="bg-white p-5 rounded-2xl border border-[#EAE6DC] hover:border-[var(--royal-primary)] transition shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Catégories</span>
                   <span className="p-2 bg-indigo-50 text-indigo-700 rounded-xl">
                     <Layers className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.categoriesCount}
                 </div>
                 <div className="text-[11px] text-neutral-400">Sur {kpis.totalCategoriesCount} rayons configurés</div>
               </Link>
             ) : (
-              <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <div className="bg-white p-5 rounded-2xl border border-[#EAE6DC] shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Catégories</span>
                   <span className="p-2 bg-indigo-50 text-indigo-700 rounded-xl">
                     <Layers className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.categoriesCount}
                 </div>
                 <div className="text-[11px] text-neutral-400">Sur {kpis.totalCategoriesCount} rayons configurés</div>
               </div>
             )}
 
-            <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-2">
-              <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+            <div className="bg-white p-5 rounded-2xl border border-[#EAE6DC] shadow-xs space-y-2">
+              <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                 <span>Utilisateurs</span>
                 <span className="p-2 bg-purple-50 text-purple-700 rounded-xl">
                   <Users className="h-4 w-4" />
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+              <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                 {kpis.usersCount}
               </div>
               <div className="text-[11px] text-neutral-400">Comptes actifs en base</div>
             </div>
 
             {canSeeOrders ? (
-              <Link href="/dashboard/orders" className="bg-white p-6 rounded-3xl border border-neutral-200 hover:border-neutral-900 transition shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <Link href="/dashboard/orders" className="bg-white p-5 rounded-2xl border border-[#EAE6DC] hover:border-[var(--royal-primary)] transition shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Commandes</span>
                   <span className="p-2 bg-blue-50 text-blue-700 rounded-xl">
                     <ShoppingCart className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.ordersCount}
                 </div>
                 <div className="text-[11px] text-neutral-400">Total commandes enregistrées</div>
               </Link>
             ) : (
-              <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <div className="bg-white p-5 rounded-2xl border border-[#EAE6DC] shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Commandes</span>
                   <span className="p-2 bg-blue-50 text-blue-700 rounded-xl">
                     <ShoppingCart className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.ordersCount}
                 </div>
                 <div className="text-[11px] text-neutral-400">Total commandes enregistrées</div>
@@ -344,23 +360,23 @@ export default function DashboardPage() {
             )}
 
             {canSeeOrders ? (
-              <Link href="/dashboard/orders" className="bg-white p-6 rounded-3xl border border-neutral-200 hover:border-neutral-900 transition shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <Link href="/dashboard/orders" className="bg-white p-5 rounded-2xl border border-[#EAE6DC] hover:border-[var(--royal-primary)] transition shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Ventes Validées</span>
                   <span className="p-2 bg-emerald-50 text-emerald-700 rounded-xl">
                     <TrendingUp className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 font-mono">
+                <div className="text-xl sm:text-2xl font-heading font-semibold text-neutral-900 tabular-nums">
                   {kpis.salesCount}
                 </div>
-                <div className="text-[11px] text-emerald-700 font-bold font-mono">
+                <div className="text-[11px] text-emerald-700 font-medium tabular-nums">
                   CA : {formatTndCurrency(kpis.salesTotal)}
                 </div>
               </Link>
             ) : (
-              <div className="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+              <div className="bg-white p-5 rounded-2xl border border-[#EAE6DC] shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 text-xs font-medium tracking-wide">
                   <span>Ventes Validées</span>
                   <span className="p-2 bg-emerald-50 text-emerald-700 rounded-xl">
                     <TrendingUp className="h-4 w-4" />
@@ -598,7 +614,7 @@ export default function DashboardPage() {
               <span>Infrastructure Système, Facturation &amp; Télémétrie Master ROOT</span>
             </h3>
             <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 bg-neutral-100 border border-neutral-200 px-3 py-1 rounded-full">
-              PostgreSQL 17 &bull; NestJS &bull; Next.js
+              PostgreSQL 18 &bull; NestJS &bull; Next.js
             </span>
           </div>
 
@@ -608,22 +624,28 @@ export default function DashboardPage() {
                 <span>Base de données ACID</span>
                 <Database className="w-4 h-4 text-neutral-800" />
               </div>
-              <div className="text-xl font-heading font-black text-neutral-900">PostgreSQL 17</div>
+              <div className="text-xl font-heading font-semibold text-neutral-900">PostgreSQL 18</div>
               <div className="text-[11px] text-neutral-500 flex items-center justify-between">
-                <span>Base royal</span>
-                <span className="text-emerald-700 font-bold">Connecté (Port 5432)</span>
+                <span>Base principale</span>
+                <span className={healthInfo?.dbStatus === 'error' ? 'text-rose-700 font-semibold' : 'text-emerald-700 font-semibold'}>
+                  {healthInfo?.dbStatus === 'error' ? 'Dégradée' : healthInfo?.dbStatus === 'connected' ? 'Connectée' : 'Vérification...'}
+                </span>
               </div>
             </div>
 
             <div className="bg-white p-5 rounded-3xl border border-neutral-200 shadow-sm space-y-2">
               <div className="flex items-center justify-between text-xs text-neutral-500 font-semibold uppercase tracking-wider">
-                <span>API Gateway NestJS</span>
+                <span>API Backend NestJS</span>
                 <Activity className="w-4 h-4 text-emerald-600" />
               </div>
-              <div className="text-xl font-heading font-black text-neutral-900">Port 4000</div>
+              <div className="text-xl font-heading font-semibold text-neutral-900">
+                {healthInfo?.uptimeSec !== undefined ? `${Math.floor(healthInfo.uptimeSec / 60)} min uptime` : 'API v1'}
+              </div>
               <div className="text-[11px] text-neutral-500 flex items-center justify-between">
-                <span>Statut API</span>
-                <span className="text-emerald-700 font-bold">En ligne</span>
+                <span>Statut {healthInfo?.memoryMb ? `(${healthInfo.memoryMb} MB RAM)` : ''}</span>
+                <span className={healthInfo?.status === 'ok' ? 'text-emerald-700 font-semibold' : 'text-slate-600 font-semibold'}>
+                  {healthInfo?.status === 'ok' ? 'En ligne' : 'Actif'}
+                </span>
               </div>
             </div>
 

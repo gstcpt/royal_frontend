@@ -67,6 +67,7 @@ export default function CartPage() {
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
 
+  const [globalFreeDelivery, setGlobalFreeDelivery] = useState<boolean>(false);
   const [shippingThreshold, setShippingThreshold] = useState<number>(499.0);
   const [standardShippingFee, setStandardShippingFee] = useState<number>(8.0);
   const [vatRate, setVatRate] = useState<number>(19);
@@ -86,6 +87,7 @@ export default function CartPage() {
       if (cfgRes?.ok) {
         const cfgJson = await cfgRes.json();
         const cfg = cfgJson?.data || cfgJson;
+        if (cfg?.globalFreeDelivery !== undefined) setGlobalFreeDelivery(Boolean(cfg.globalFreeDelivery));
         if (cfg?.freeShippingThreshold !== undefined) setShippingThreshold(Number(cfg.freeShippingThreshold));
         if (cfg?.standardShippingFee !== undefined) setStandardShippingFee(Number(cfg.standardShippingFee));
         if (cfg?.vatStandard !== undefined) setVatRate(Number(cfg.vatStandard));
@@ -209,16 +211,17 @@ export default function CartPage() {
   const discount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const subtotalAfterDiscount = Math.max(0, subtotal - discount);
   const isFreeShippingCoupon = Boolean(appliedCoupon?.freeShipping || appliedCoupon?.type === 'FREE_SHIPPING');
+  const isFreeShipping = globalFreeDelivery || isFreeShippingCoupon;
   const shippingCost =
-    isFreeShippingCoupon || subtotalAfterDiscount >= shippingThreshold || subtotal === 0
+    isFreeShipping || subtotalAfterDiscount >= shippingThreshold || subtotal === 0
       ? 0
       : standardShippingFee;
   const taxAmount = Number(
     (subtotalAfterDiscount * (vatRate / (100 + vatRate))).toFixed(3),
   );
   const finalTotal = Number((subtotalAfterDiscount + shippingCost).toFixed(3));
-  const missingForFreeShipping = isFreeShippingCoupon ? 0 : Math.max(0, shippingThreshold - subtotalAfterDiscount);
-  const progressPercent = isFreeShippingCoupon
+  const missingForFreeShipping = isFreeShipping ? 0 : Math.max(0, shippingThreshold - subtotalAfterDiscount);
+  const progressPercent = isFreeShipping
     ? 100
     : Math.min(100, Math.round((subtotalAfterDiscount / shippingThreshold) * 100));
 

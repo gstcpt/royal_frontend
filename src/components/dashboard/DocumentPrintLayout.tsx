@@ -185,7 +185,7 @@ export function DocumentPrintFooter({
             </div>
             <div className="font-mono font-bold text-[var(--royal-ink,#1D232E)]">{reference}</div>
             <div className="text-[9px] text-slate-500 leading-tight">
-              Scannez pour voir votre ticket &amp; gagner des points fidélité
+              Scannez pour consulter votre ticket digital QR
             </div>
           </div>
         )}

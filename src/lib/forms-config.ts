@@ -144,20 +144,45 @@ export function getFormFields(config: DynamicFormsConfig, formId: string): Dynam
   return form?.fields || [];
 }
 
+let cachedFormsConfig: DynamicFormsConfig | null = null;
+let cachedFormsConfigTs = 0;
+let inFlightFormsPromise: Promise<DynamicFormsConfig | null> | null = null;
+const FORMS_TTL_MS = 60_000;
+
+function fetchSharedFormsConfig(): Promise<DynamicFormsConfig | null> {
+  const now = Date.now();
+  if (cachedFormsConfig && now - cachedFormsConfigTs < FORMS_TTL_MS) {
+    return Promise.resolve(cachedFormsConfig);
+  }
+  if (!inFlightFormsPromise) {
+    inFlightFormsPromise = fetchApi('/storefront-cms/public-forms-config', { cache: 'no-store' })
+      .then((res: any) => {
+        const payload = res?.data ?? res;
+        if (payload && Array.isArray(payload.forms)) {
+          const merged = mergeFormsConfig(payload);
+          cachedFormsConfig = merged;
+          cachedFormsConfigTs = Date.now();
+          return merged;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        inFlightFormsPromise = null;
+      });
+  }
+  return inFlightFormsPromise;
+}
+
 export function useFormsConfig() {
-  const [formsConfig, setFormsConfig] = useState<DynamicFormsConfig>(DEFAULT_FORMS_CONFIG);
+  const [formsConfig, setFormsConfig] = useState<DynamicFormsConfig>(cachedFormsConfig || DEFAULT_FORMS_CONFIG);
 
   useEffect(() => {
     let active = true;
-    fetchApi('/storefront-cms/public-forms-config', { cache: 'no-store' })
-      .then((res: any) => {
-        if (!active) return;
-        const payload = res?.data ?? res;
-        if (payload && Array.isArray(payload.forms)) {
-          setFormsConfig(mergeFormsConfig(payload));
-        }
-      })
-      .catch(() => {});
+    fetchSharedFormsConfig().then((merged) => {
+      if (!active || !merged) return;
+      setFormsConfig(merged);
+    });
     return () => {
       active = false;
     };

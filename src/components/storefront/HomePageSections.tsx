@@ -1,25 +1,11 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { HeroBanner } from '@/components/storefront/HeroBanner';
 import { BrandMarquee } from '@/components/storefront/BrandMarquee';
 import { CategoriesCarousel } from '@/components/storefront/CategoriesCarousel';
 import { IsolatedProductCarousel } from '@/components/storefront/ProductTabsSection';
-import {
-  HomeBrandDualSpotlight,
-  HomeCategoryTabsShowcase,
-  HomeCompactListShowcase,
-  HomeFlashDealsBentoSection,
-  HomeMiniGridWall,
-  HomeReelsStoriesSection,
-} from '@/components/storefront/HomeDiscoverySections';
-import { VideoShowcaseSection } from '@/components/storefront/VideoShowcaseSection';
-import { EditorialPromoBanner } from '@/components/storefront/EditorialPromoBanner';
-import { NewsletterSection } from '@/components/storefront/NewsletterSection';
-import { ValuePropositionBar } from '@/components/storefront/ValuePropositionBar';
-import { LifestyleGallery } from '@/components/storefront/LifestyleGallery';
-import { TestimonialsCarousel } from '@/components/storefront/TestimonialsCarousel';
-import { BottomPromoFloatingCard } from '@/components/storefront/BottomPromoFloatingCard';
 import { StorefrontProduct } from '@/components/storefront/ProductCard';
 import { useCmsConfig } from '@/providers/CmsConfigProvider';
 import { useI18nStore } from '@/stores/i18n.store';
@@ -31,6 +17,46 @@ import {
   CmsViewCodeInjector,
 } from '@/components/storefront/CmsElementRuntime';
 import { buildCmsInlineStyle } from '@/lib/cms-builder';
+
+const HomeBrandDualSpotlight = dynamic(() =>
+  import('@/components/storefront/HomeDiscoverySections').then((m) => m.HomeBrandDualSpotlight)
+);
+const HomeCategoryTabsShowcase = dynamic(() =>
+  import('@/components/storefront/HomeDiscoverySections').then((m) => m.HomeCategoryTabsShowcase)
+);
+const HomeCompactListShowcase = dynamic(() =>
+  import('@/components/storefront/HomeDiscoverySections').then((m) => m.HomeCompactListShowcase)
+);
+const HomeFlashDealsBentoSection = dynamic(() =>
+  import('@/components/storefront/HomeDiscoverySections').then((m) => m.HomeFlashDealsBentoSection)
+);
+const HomeMiniGridWall = dynamic(() =>
+  import('@/components/storefront/HomeDiscoverySections').then((m) => m.HomeMiniGridWall)
+);
+const HomeReelsStoriesSection = dynamic(() =>
+  import('@/components/storefront/HomeDiscoverySections').then((m) => m.HomeReelsStoriesSection)
+);
+const VideoShowcaseSection = dynamic(() =>
+  import('@/components/storefront/VideoShowcaseSection').then((m) => m.VideoShowcaseSection)
+);
+const EditorialPromoBanner = dynamic(() =>
+  import('@/components/storefront/EditorialPromoBanner').then((m) => m.EditorialPromoBanner)
+);
+const NewsletterSection = dynamic(() =>
+  import('@/components/storefront/NewsletterSection').then((m) => m.NewsletterSection)
+);
+const ValuePropositionBar = dynamic(() =>
+  import('@/components/storefront/ValuePropositionBar').then((m) => m.ValuePropositionBar)
+);
+const LifestyleGallery = dynamic(() =>
+  import('@/components/storefront/LifestyleGallery').then((m) => m.LifestyleGallery)
+);
+const TestimonialsCarousel = dynamic(() =>
+  import('@/components/storefront/TestimonialsCarousel').then((m) => m.TestimonialsCarousel)
+);
+const BottomPromoFloatingCard = dynamic(() =>
+  import('@/components/storefront/BottomPromoFloatingCard').then((m) => m.BottomPromoFloatingCard)
+);
 
 export function HomePageSections({
   categories,

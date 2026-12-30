@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -64,7 +64,6 @@ interface ProductDetailData {
   shortDescAr?: string | null;
   description?: string;
   descriptionAr?: string | null;
-  basePrice?: number;
   sellingPrice: number;
   discountPrice?: number | null;
   discountPercentage?: number | null;
@@ -1543,7 +1542,7 @@ export function ProductDetailClient({
                     ? Number((selectedVariant as any).stockQuantity ?? (selectedVariant as any).stock ?? 0)
                     : totalStock;
                   const displayQty = product.variants && product.variants.length > 1 ? selectedStock : totalStock;
-                  const isLowStock = displayQty > 0 && displayQty <= 10;
+                  const isLowStock = displayQty > 0 && displayQty <= 5;
                   return (
                     <span
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shrink-0 ${
@@ -1566,7 +1565,7 @@ export function ProductDetailClient({
                       <span>
                         {displayQty === 0
                           ? 'Rupture sur cette variante'
-                          : displayQty < 10
+                          : isLowStock
                           ? locale === 'ar'
                             ? `متبقي ${displayQty} فقط`
                             : `Plus que ${displayQty} pièce(s) en stock`
@@ -1576,26 +1575,6 @@ export function ProductDetailClient({
                   );
                 })()}
               </div>
-
-              {/* Live Social Proof Bar (controlled by ROOT Growth Hub) */}
-              {growthMarketing?.liveSocialProof?.enabled && (
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 bg-[#FBF9F4] border border-[#E6E1D6] rounded-xl px-3 py-2">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                  <span className="font-semibold text-[var(--royal-ink)]">
-                    {(() => {
-                      const minV = Math.max(1, Number(growthMarketing.liveSocialProof.minViewers || 5));
-                      const maxV = Math.max(minV, Number(growthMarketing.liveSocialProof.maxViewers || 18));
-                      const seed = String(product.sku || product.id || 'royal')
-                        .split('')
-                        .reduce((s, c) => s + c.charCodeAt(0), 0);
-                      const viewers = minV + (seed % (maxV - minV + 1));
-                      return locale === 'ar'
-                        ? `${viewers} أشخاص يشاهدون هذا المنتج الآن`
-                        : `${viewers} personnes consultent cet article en ce moment`;
-                    })()}
-                  </span>
-                </div>
-              )}
             </div>
 
             {(locale === 'ar' ? (product.shortDescAr || product.shortDescription) : product.shortDescription) && (

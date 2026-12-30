@@ -491,7 +491,6 @@ export function applyPresetToRoleState<T extends { id: string; action: string }>
     'client_home',
     'client_orders',
     'client_profile',
-    'client_loyalty',
     'client_coupons',
     'client_wishlist',
   ];
@@ -500,7 +499,6 @@ export function applyPresetToRoleState<T extends { id: string; action: string }>
     '/account/orders',
     '/account/favorites',
     '/account/profile',
-    '/account/loyalty',
     '/account/coupons',
     '/account/notifications',
   ];

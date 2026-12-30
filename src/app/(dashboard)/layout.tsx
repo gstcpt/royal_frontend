@@ -249,6 +249,7 @@ function DashboardLayoutInner({
     };
     loadVisibility();
 
+    let lastVisFocusFetch = Date.now();
     const handleVisUpdate = (e: any) => {
       if (e?.detail && typeof e.detail === 'object') {
         setVisibilityMap(e.detail);
@@ -257,6 +258,9 @@ function DashboardLayoutInner({
       }
     };
     const handleVisFocus = () => {
+      const now = Date.now();
+      if (now - lastVisFocusFetch < 5 * 60 * 1000) return;
+      lastVisFocusFetch = now;
       loadVisibility();
     };
     window.addEventListener('royal:visibility-updated', handleVisUpdate);
@@ -304,6 +308,7 @@ function DashboardLayoutInner({
     };
 
     loadRoleViews();
+    let lastRoleFocusFetch = Date.now();
     const handleRoleViewsUpdate = (e: any) => {
       if (e?.detail && typeof e.detail === 'object' && !Array.isArray(e.detail)) {
         setRoleViewsMap(e.detail);
@@ -313,6 +318,9 @@ function DashboardLayoutInner({
       fetchMe();
     };
     const handleFocusRefresh = () => {
+      const now = Date.now();
+      if (now - lastRoleFocusFetch < 5 * 60 * 1000) return;
+      lastRoleFocusFetch = now;
       loadRoleViews();
       fetchMe();
     };
@@ -861,7 +869,7 @@ function DashboardLayoutInner({
     // R47-R51: Seo (Visibilité pilotée par ROOT)
     {
       id: 'seo',
-      title: 'Seo',
+      title: 'SEO & Réputation',
       icon: <Search className="h-4 w-4" />,
       visible: allowedRoleRoutes ? true : isRoot || isSuperAdmin || isWebsiteManager,
       items: [

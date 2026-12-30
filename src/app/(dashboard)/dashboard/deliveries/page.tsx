@@ -167,12 +167,28 @@ export default function DeliveriesPage() {
         };
       });
 
+      const activeOrderRefSet = new Set<string>(
+        (Array.isArray(ordList) ? ordList : [])
+          .map((o: any) => String(o?.reference || '').replace(/^#/, '').toUpperCase())
+          .filter(Boolean)
+      );
+
       const mergedByTrack = new Map<string, DeliveryItem>();
-      [...dbMapped, ...cfgList].forEach((item: DeliveryItem) => {
+      for (const item of dbMapped) {
         if (item?.trackingNumber && !mergedByTrack.has(item.trackingNumber)) {
           mergedByTrack.set(item.trackingNumber, item);
         }
-      });
+      }
+      for (const item of cfgList) {
+        const cleanRef = String(item?.orderReference || '').replace(/^#/, '').toUpperCase();
+        // Skip orphaned JSON slips belonging to deleted orders
+        if (cleanRef && activeOrderRefSet.size > 0 && !activeOrderRefSet.has(cleanRef)) {
+          continue;
+        }
+        if (item?.trackingNumber && !mergedByTrack.has(item.trackingNumber)) {
+          mergedByTrack.set(item.trackingNumber, item);
+        }
+      }
       const mergedList = Array.from(mergedByTrack.values());
       setDeliveries(mergedList);
       const cwList = cwRes?.value || cwRes?.data?.value || [];
@@ -383,7 +399,11 @@ export default function DeliveriesPage() {
     setFormCustomerPhone(cust?.phone || ord.customerPhone || '');
     setFormAddress(ord.shippingAddress || cust?.address || '');
     setFormCity(ord.shippingCity || cust?.city || 'Tunis');
-    setFormCod(ord.paymentMethod === 'COD' ? String(Number(ord.totalAmount || 0)) : '0');
+    const payMethod = String(ord.paymentMethod || ord.payments?.[0]?.method || '').toUpperCase();
+    const isCodOrder =
+      ['COD', 'CASH_ON_DELIVERY'].includes(payMethod) ||
+      String(ord.paymentMethod || '').toLowerCase().includes('livraison');
+    setFormCod(isCodOrder ? String(Number(ord.totalAmount || 0)) : '0');
     const lines = (ord.items || []).map((it: any) => ({
       variantId: it.variantId || it.productVariantId || '',
       name: it.productName || it.name || 'Article',

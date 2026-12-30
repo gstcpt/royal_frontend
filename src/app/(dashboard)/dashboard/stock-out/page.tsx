@@ -74,7 +74,7 @@ export default function StockOutPage() {
   const [formDestType, setFormDestType] = useState<StockOutItem['destinationType']>('CUSTOMER_DELIVERY');
   const [formDestRef, setFormDestRef] = useState('');
   const [formRecipient, setFormRecipient] = useState('');
-  const [formOperator, setFormOperator] = useState('Tarek Cherif (Magasinier)');
+  const [formOperator, setFormOperator] = useState('');
   const [formLines, setFormLines] = useState<Array<{ variantId: string; quantity: number; locationCode: string }>>([
     { variantId: '', quantity: 1, locationCode: 'ZONE-A/R1' },
   ]);

@@ -145,6 +145,10 @@ export default function DeliveryCompaniesPage() {
   const canViewDeliverySettings = isRouteVisible('/dashboard/root/delivery-settings');
   const [companies, setCompanies] = useState<DeliveryCompanyRecord[]>([]);
   const [countries, setCountries] = useState<CountryCatalogItem[]>([]);
+  const [globalFreeDelivery, setGlobalFreeDelivery] = useState(false);
+  const [applyFreeThreshold, setApplyFreeThreshold] = useState(true);
+  const [freeThresholdInput, setFreeThresholdInput] = useState('150');
+  const [savingFreeConfig, setSavingFreeConfig] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -195,17 +199,55 @@ export default function DeliveryCompaniesPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [compRes, geoRes] = await Promise.all([
+      const [compRes, geoRes, delivSettings] = await Promise.all([
         fetchApi('/deliveries/companies').catch(() => []),
         fetchApi('/deliveries/geography').catch(() => ({ countries: [] })),
+        fetchApi('/deliveries/settings').catch(() => null),
       ]);
       setCompanies(Array.isArray(compRes) ? compRes : []);
       const cList = Array.isArray(geoRes?.countries) ? geoRes.countries : [];
       setCountries(cList);
+      if (delivSettings) {
+        setGlobalFreeDelivery(Boolean(delivSettings.globalFreeDelivery));
+        setApplyFreeThreshold(delivSettings.applyFreeShippingThreshold !== false);
+        setFreeThresholdInput(String(delivSettings.freeShippingThresholdTnd ?? 150));
+      }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleSaveGlobalDeliveryMode = async (
+    nextGlobalFree: boolean,
+    nextApplyThreshold: boolean,
+    nextThresholdStr: string,
+  ) => {
+    setSavingFreeConfig(true);
+    try {
+      const thrNum = Math.max(0, Number(nextThresholdStr || 0));
+      const updated = await fetchApi('/deliveries/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          globalFreeDelivery: nextGlobalFree,
+          applyFreeShippingThreshold: nextApplyThreshold,
+          freeShippingThresholdTnd: thrNum,
+        }),
+      });
+      setGlobalFreeDelivery(Boolean(updated?.globalFreeDelivery ?? nextGlobalFree));
+      setApplyFreeThreshold(updated?.applyFreeShippingThreshold ?? nextApplyThreshold);
+      setFreeThresholdInput(String(updated?.freeShippingThresholdTnd ?? thrNum));
+      showToast(
+        nextGlobalFree
+          ? 'Livraison Gratuite Globale ACTIVÉE (0.000 TND partout sur le site).'
+          : 'Livraison Payante ACTIVÉE (selon tarifs et seuil ci-dessous).',
+        'success',
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Impossible de enregistrer le mode de livraison.', 'error');
+    } finally {
+      setSavingFreeConfig(false);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -615,6 +657,83 @@ export default function DeliveryCompaniesPage() {
           <Button variant="gold" onClick={openCreateModal} className="text-xs px-4 py-2.5 flex items-center gap-2">
             <Plus className="w-4 h-4" />
             <span>Nouvelle Société</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Quick Global Free / Paid Delivery Switch */}
+      <div className="bg-white rounded-2xl border border-[#E6E1D6] shadow-xs p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div className="lg:col-span-5 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FBF9F4] border border-[#E6E1D6]">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[#1D232E]">
+                Livraison Gratuite Globale (0.000 TND)
+              </span>
+              <span
+                className={cn(
+                  'px-2 py-0.5 rounded-full text-[10px] font-medium border',
+                  globalFreeDelivery
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200',
+                )}
+              >
+                {globalFreeDelivery ? 'GRATUITE (ON)' : 'PAYANTE (OFF)'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Activez pour offrir la livraison à 0 DT sur toute la boutique. Désactivez pour facturer les tarifs configurés.
+            </p>
+          </div>
+          <Toggle
+            compact
+            size="sm"
+            checked={globalFreeDelivery}
+            onChange={(val) => handleSaveGlobalDeliveryMode(val, applyFreeThreshold, freeThresholdInput)}
+            ariaLabel="Activer ou désactiver la livraison gratuite globale"
+          />
+        </div>
+
+        <div className="lg:col-span-4 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-[#E6E1D6]">
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-[#1D232E] block">
+              Gratuit à partir d&apos;un montant
+            </span>
+            <span className="text-[11px] text-slate-500 block">
+              Offert dès que le panier atteint le seuil TND (si mode payant).
+            </span>
+          </div>
+          <Toggle
+            compact
+            size="sm"
+            checked={applyFreeThreshold}
+            onChange={(val) => handleSaveGlobalDeliveryMode(globalFreeDelivery, val, freeThresholdInput)}
+            ariaLabel="Activer le seuil de livraison gratuite"
+          />
+        </div>
+
+        <div className="lg:col-span-3 flex items-end gap-2">
+          <div className="flex-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Seuil gratuit (TND)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={freeThresholdInput}
+              disabled={savingFreeConfig || globalFreeDelivery || !applyFreeThreshold}
+              onChange={(e) => setFreeThresholdInput(e.target.value)}
+              className="w-full h-9 px-3 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#1D232E] disabled:opacity-50"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={savingFreeConfig}
+            onClick={() => handleSaveGlobalDeliveryMode(globalFreeDelivery, applyFreeThreshold, freeThresholdInput)}
+            className="h-9 px-3 text-xs shrink-0"
+          >
+            {savingFreeConfig ? '...' : 'Appliquer'}
           </Button>
         </div>
       </div>

@@ -634,9 +634,6 @@ export default function StockInDashboardPage() {
             <h1 className="font-heading font-black text-xl text-neutral-950 tracking-tight">
               Bons d’Entrée & Commandes d’Achat Fournisseurs
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
-              FLUX LOGISTIQUE DÉPÔT SOUSSE
-            </span>
           </div>
           <p className="text-xs text-neutral-500 mt-1 max-w-2xl leading-relaxed">
             Génération des commandes d’achat, réception physique à quai, attachement des BL et Factures fournisseurs 

@@ -61,6 +61,10 @@ export interface TreasuryAccountItem {
 
 export default function TreasuryPage() {
   const [accounts, setAccounts] = useState<TreasuryAccountItem[]>([]);
+  const [locationOptions, setLocationOptions] = useState<Array<{ value: string; label: string }>>([
+    { value: 'E-commerce Royal Web', label: 'Plateforme E-Commerce Web' },
+    { value: 'Siège / Direction Générale', label: 'Siège / Direction Générale' },
+  ]);
   const [loading, setLoading] = useState(true);
   const [feedbackMessage, setFeedbackMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [selectedAccount, setSelectedAccount] = useState<TreasuryAccountItem | null>(null);
@@ -69,9 +73,35 @@ export default function TreasuryPage() {
   const loadAccounts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchApi('/storefront-cms/sys-config/treasuryAccounts');
+      const [res, whRes, showroomsRes] = await Promise.all([
+        fetchApi('/storefront-cms/sys-config/treasuryAccounts'),
+        fetchApi('/warehouses').catch(() => []),
+        fetchApi('/storefront-cms/pos/showrooms').catch(() => []),
+      ]);
       const list = res?.value || res?.data?.value || [];
       setAccounts(Array.isArray(list) ? list : []);
+
+      const whList = Array.isArray(whRes) ? whRes : whRes?.data || [];
+      const srList = Array.isArray(showroomsRes) ? showroomsRes : showroomsRes?.data || [];
+      const dynamicLocs: Array<{ value: string; label: string }> = [];
+      const seen = new Set<string>();
+      for (const s of srList) {
+        if (s?.name && !seen.has(s.name)) {
+          seen.add(s.name);
+          dynamicLocs.push({ value: s.name, label: `Showroom — ${s.name}${s.city ? ` (${s.city})` : ''}` });
+        }
+      }
+      for (const w of whList) {
+        if (w?.name && !seen.has(w.name)) {
+          seen.add(w.name);
+          dynamicLocs.push({ value: w.name, label: `Dépôt — ${w.name}${w.city ? ` (${w.city})` : ''}` });
+        }
+      }
+      dynamicLocs.push(
+        { value: 'E-commerce Royal Web', label: 'Plateforme E-Commerce Web' },
+        { value: 'Siège / Direction Générale', label: 'Siège / Direction Générale' },
+      );
+      setLocationOptions(dynamicLocs);
     } catch {
       setAccounts([]);
     } finally {
@@ -111,7 +141,7 @@ export default function TreasuryPage() {
   const [formType, setFormType] = useState<'CASH_REGISTER' | 'BANK' | 'SAFE_DEPOSIT'>('CASH_REGISTER');
   const [formInstitution, setFormInstitution] = useState('');
   const [formAccountNumber, setFormAccountNumber] = useState('');
-  const [formShowroomOrDepot, setFormShowroomOrDepot] = useState('Showroom Tunis Lac II');
+  const [formShowroomOrDepot, setFormShowroomOrDepot] = useState('');
   const [formManagerName, setFormManagerName] = useState('');
   const [formBalance, setFormBalance] = useState('0');
   const [formIsActive, setFormIsActive] = useState(true);
@@ -150,11 +180,12 @@ export default function TreasuryPage() {
     setFormName('');
     setFormCode(`CSH-${Date.now().toString().slice(-4)}`);
     setFormType('CASH_REGISTER');
-    setFormInstitution('Showroom Tunis Lac II');
+    const defaultLoc = locationOptions[0]?.value || 'E-commerce Royal Web';
+    setFormInstitution(defaultLoc);
     setFormAccountNumber('');
-    setFormShowroomOrDepot('Showroom Tunis Lac II');
+    setFormShowroomOrDepot(defaultLoc);
     setFormManagerName('');
-    setFormBalance('500');
+    setFormBalance('0');
     setFormIsActive(true);
     setFormStatus('OPEN');
     setIsModalOpen(true);
@@ -168,7 +199,7 @@ export default function TreasuryPage() {
     setFormType(account.accountType);
     setFormInstitution(account.institution);
     setFormAccountNumber(account.accountNumber || '');
-    setFormShowroomOrDepot(account.showroomOrDepot || 'Showroom Tunis Lac II');
+    setFormShowroomOrDepot(account.showroomOrDepot || locationOptions[0]?.value || '');
     setFormManagerName(account.managerName);
     setFormBalance(account.currentBalanceTnd.toString());
     setFormIsActive(account.isActive);
@@ -264,17 +295,23 @@ export default function TreasuryPage() {
   // Stats KPIs
   const stats = useMemo(() => {
     const totalBalance = accounts.reduce((acc, a) => acc + a.currentBalanceTnd, 0);
-    const bankBalance = accounts
-      .filter((a) => a.accountType === 'BANK')
-      .reduce((acc, a) => acc + a.currentBalanceTnd, 0);
-    const cashBalance = accounts
-      .filter((a) => a.accountType === 'CASH_REGISTER')
-      .reduce((acc, a) => acc + a.currentBalanceTnd, 0);
-    const safeBalance = accounts
-      .filter((a) => a.accountType === 'SAFE_DEPOSIT')
-      .reduce((acc, a) => acc + a.currentBalanceTnd, 0);
+    const bankAccounts = accounts.filter((a) => a.accountType === 'BANK');
+    const bankBalance = bankAccounts.reduce((acc, a) => acc + a.currentBalanceTnd, 0);
+    const cashAccounts = accounts.filter((a) => a.accountType === 'CASH_REGISTER');
+    const cashBalance = cashAccounts.reduce((acc, a) => acc + a.currentBalanceTnd, 0);
+    const safeAccounts = accounts.filter((a) => a.accountType === 'SAFE_DEPOSIT');
+    const safeBalance = safeAccounts.reduce((acc, a) => acc + a.currentBalanceTnd, 0);
     const activeCount = accounts.filter((a) => a.isActive).length;
-    return { totalBalance, bankBalance, cashBalance, safeBalance, activeCount };
+    return {
+      totalBalance,
+      bankBalance,
+      cashBalance,
+      safeBalance,
+      activeCount,
+      bankCount: bankAccounts.length,
+      cashCount: cashAccounts.length,
+      safeCount: safeAccounts.length,
+    };
   }, [accounts]);
 
   // Colonnes DataTable Master
@@ -543,10 +580,10 @@ export default function TreasuryPage() {
             <span>Comptes Bancaires</span>
             <Building2 className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-black text-blue-900 font-heading">
+          <div className="text-2xl font-semibold text-blue-900 font-heading tabular-nums">
             {formatTndCurrency(stats.bankBalance)}
           </div>
-          <div className="text-[11px] text-blue-600 font-medium">BIAT & Attijari Bank à jour</div>
+          <div className="text-[11px] text-blue-600 font-medium">{stats.bankCount} compte(s) bancaire(s) actif(s)</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-1">
@@ -554,10 +591,10 @@ export default function TreasuryPage() {
             <span>Coffres-Forts Sécurisés</span>
             <Shield className="w-4 h-4 text-purple-600" />
           </div>
-          <div className="text-2xl font-black text-purple-900 font-heading">
+          <div className="text-2xl font-semibold text-purple-900 font-heading tabular-nums">
             {formatTndCurrency(stats.safeBalance)}
           </div>
-          <div className="text-[11px] text-purple-600 font-medium">Réserve centrale Sousse</div>
+          <div className="text-[11px] text-purple-600 font-medium">{stats.safeCount} coffre(s) enregistré(s)</div>
         </div>
       </div>
 
@@ -764,15 +801,7 @@ export default function TreasuryPage() {
                 label="Établissement / Showroom de Rattachement *"
                 value={formShowroomOrDepot}
                 onChange={(e) => setFormShowroomOrDepot(e.target.value)}
-                options={[
-                  { value: 'Showroom Tunis Lac II', label: 'Showroom Tunis — Les Berges du Lac II' },
-                  { value: 'Boutique La Marsa', label: 'Showroom & Boutique — La Marsa VIP' },
-                  { value: 'Showroom Sousse', label: 'Showroom Sousse — Boulevard Plage' },
-                  { value: 'Showroom Sfax', label: 'Showroom Sfax — Route de Téniour' },
-                  { value: 'Dépôt Sousse Hub Central', label: 'Dépôt Central Sousse (Hub Logistique)' },
-                  { value: 'Direction Générale Tunis', label: 'Direction Générale Tunis (Siège)' },
-                  { value: 'E-commerce Royal Web', label: 'Plateforme E-Commerce Web' },
-                ]}
+                options={locationOptions}
               />
             </div>
 

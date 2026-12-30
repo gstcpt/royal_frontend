@@ -125,20 +125,27 @@ export function formatPrefixReference(prefix: SysPrefixItem | undefined, docCode
     .replace('{SEQ4}', String(seq).padStart(4, '0'));
 }
 
-export function useSystemDocumentConfig(): SystemDocumentConfig {
-  const [loaded, setLoaded] = useState(false);
-  const [state, setState] = useState(DEFAULT_SYSTEM_DOC_STATE);
+let cachedSysDocState: typeof DEFAULT_SYSTEM_DOC_STATE | null = null;
+let cachedSysDocTs = 0;
+let inFlightSysDocPromise: Promise<typeof DEFAULT_SYSTEM_DOC_STATE> | null = null;
+const SYS_DOC_TTL_MS = 60_000;
 
-  const loadAll = useCallback(async () => {
-    try {
-      const [cfgRes, genRes, tvaRes, prefRes, tplRes] = await Promise.all([
-        fetchApi('/storefront-cms/config').catch(() => null),
-        fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null),
-        fetchApi('/storefront-cms/sys-config/tva').catch(() => null),
-        fetchApi('/storefront-cms/sys-config/prefixes').catch(() => null),
-        fetchApi('/storefront-cms/sys-config/printTemplates').catch(() => null),
-      ]);
-
+async function fetchSharedSystemDocState(force = false): Promise<typeof DEFAULT_SYSTEM_DOC_STATE> {
+  const now = Date.now();
+  if (!force && cachedSysDocState && now - cachedSysDocTs < SYS_DOC_TTL_MS) {
+    return cachedSysDocState;
+  }
+  if (!force && inFlightSysDocPromise) {
+    return inFlightSysDocPromise;
+  }
+  inFlightSysDocPromise = Promise.all([
+    fetchApi('/storefront-cms/config').catch(() => null),
+    fetchApi('/storefront-cms/sys-config/generalSettings').catch(() => null),
+    fetchApi('/storefront-cms/sys-config/tva').catch(() => null),
+    fetchApi('/storefront-cms/sys-config/prefixes').catch(() => null),
+    fetchApi('/storefront-cms/sys-config/printTemplates').catch(() => null),
+  ])
+    .then(([cfgRes, genRes, tvaRes, prefRes, tplRes]) => {
       const cfg = cfgRes?.data || cfgRes || {};
       const genVal = genRes?.value || genRes?.data?.value || {};
       const tvaList = tvaRes?.value || tvaRes?.data?.value || DEFAULT_SYSTEM_DOC_STATE.vatRates;
@@ -146,7 +153,7 @@ export function useSystemDocumentConfig(): SystemDocumentConfig {
       const tplList = tplRes?.value || tplRes?.data?.value || [];
 
       const idCfg = cfg?.identity || {};
-      setState({
+      const nextState: typeof DEFAULT_SYSTEM_DOC_STATE = {
         identity: {
           appName: idCfg.appName || DEFAULT_SYSTEM_DOC_STATE.identity.appName,
           companyName: genVal.companyName || idCfg.companyName || DEFAULT_SYSTEM_DOC_STATE.identity.companyName,
@@ -162,14 +169,32 @@ export function useSystemDocumentConfig(): SystemDocumentConfig {
         vatRates: Array.isArray(tvaList) && tvaList.length > 0 ? tvaList : DEFAULT_SYSTEM_DOC_STATE.vatRates,
         prefixes: Array.isArray(prefList) ? prefList : [],
         printTemplates: Array.isArray(tplList) ? tplList : [],
-      });
+      };
+      cachedSysDocState = nextState;
+      cachedSysDocTs = Date.now();
+      return nextState;
+    })
+    .finally(() => {
+      inFlightSysDocPromise = null;
+    });
+  return inFlightSysDocPromise;
+}
+
+export function useSystemDocumentConfig(): SystemDocumentConfig {
+  const [loaded, setLoaded] = useState(Boolean(cachedSysDocState));
+  const [state, setState] = useState(cachedSysDocState || DEFAULT_SYSTEM_DOC_STATE);
+
+  const loadAll = useCallback(async (force = false) => {
+    try {
+      const nextState = await fetchSharedSystemDocState(force);
+      setState(nextState);
     } finally {
       setLoaded(true);
     }
   }, []);
 
   useEffect(() => {
-    loadAll();
+    loadAll(false);
   }, [loadAll]);
 
   const activeDefaultVat =
@@ -211,7 +236,7 @@ export function useSystemDocumentConfig(): SystemDocumentConfig {
       printTemplates: state.printTemplates,
       generateNextRef,
       getTemplateForDoc,
-      refresh: loadAll,
+      refresh: () => loadAll(true),
     }),
     [loaded, state, activeDefaultVat, generateNextRef, getTemplateForDoc, loadAll]
   );

@@ -178,12 +178,7 @@ function getWarehouseTotalPhysicalQty(w: WarehouseItem): number {
 // DEFAULT COMPREHENSIVE STORAGE REPOSITORIES (HEADLINED BY DÉPÔT SOUSSE)
 // ══════════════════════════════════════════════════════════════════════════════════
 
-const CITY_OPTIONS = [
-  { code: "ALL", label: "Toutes les villes" },
-  { code: "Sousse", label: "Sousse (Hub Logistique)" },
-  { code: "Tunis", label: "Tunis & Charguia" },
-  { code: "La Marsa", label: "La Marsa" },
-];
+const FALLBACK_CITY_OPTION = { value: "ALL", label: "Toutes les villes" };
 
 export default function WarehousesDashboardPage() {
   const [warehouses, setWarehouses] = React.useState<WarehouseItem[]>([]);
@@ -1244,10 +1239,12 @@ export default function WarehousesDashboardPage() {
             value: filterCity,
             onChange: setFilterCity,
             allLabel: "Toutes les villes",
-            options: CITY_OPTIONS.map((c) => ({
-              value: c.code,
-              label: c.label,
-            })),
+            options: [
+              FALLBACK_CITY_OPTION,
+              ...Array.from(
+                new Set(warehouses.map((w) => String(w.city || '').trim()).filter(Boolean))
+              ).map((city) => ({ value: city, label: city })),
+            ],
           },
           {
             key: "type",

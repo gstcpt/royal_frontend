@@ -262,7 +262,11 @@ export function StorefrontHeader() {
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-[#C59B27] animate-pulse shrink-0" />
             <span className="truncate">
-              {locale === 'ar'
+              {config.globalFreeDelivery
+                ? locale === 'ar'
+                  ? `${t('header.announcement_default')} • التوصيل مجاني لكامل الجمهورية`
+                  : `${config.header.announcementText || t('header.announcement_default')} • Livraison Gratuite (0 DT) partout en Tunisie`
+                : locale === 'ar'
                 ? `${t('header.announcement_default')} • ${t('header.free_shipping_from')} ${(config.freeShippingThreshold ?? freeThreshold).toFixed(0)} ${t('common.currency')}`
                 : `${config.header.announcementText || t('header.announcement_default')} • ${t('header.free_shipping_from')} ${(config.freeShippingThreshold ?? freeThreshold).toFixed(0)} ${t('common.currency')}`}
             </span>

@@ -672,10 +672,10 @@ export function DataTable<T extends object = any>({
     <div className={cn('space-y-4', className)} data-display-mode={displayMode}>
       {/* 1. Header with Title & Primary Action (If provided) */}
       {(title || primaryAction) && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl bg-white border border-neutral-200/80 shadow-sm gap-4 no-print">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl bg-white border border-[#EAE6DC] shadow-xs gap-4 no-print">
           <div>
             {title && (
-              <h3 className="font-heading font-black text-lg text-neutral-900 tracking-tight">
+              <h3 className="font-heading font-semibold text-base sm:text-lg text-neutral-900 tracking-tight">
                 {title}
               </h3>
             )}
@@ -699,7 +699,7 @@ export function DataTable<T extends object = any>({
       )}
 
       {/* 2. Isolated Toolbar Card (Search, DateRange, Filters, Mode Switcher, Export) */}
-      <div className="p-3 sm:p-4 bg-white rounded-2xl border border-neutral-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs no-print">
+      <div className="p-3 sm:p-4 bg-white rounded-2xl border border-[#EAE6DC] shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs no-print">
         {/* Left Side: Search & Dynamic Filters */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-1 min-w-0 w-full sm:w-auto">
           {/* Search Input */}
@@ -907,7 +907,7 @@ export function DataTable<T extends object = any>({
       </div>
 
       {/* 3. DEDICATED DATA CONTAINER CARD */}
-      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#EAE6DC] shadow-xs overflow-hidden">
         {/* Bulk Selection Action Banner */}
         {enableMultiSelect && selectedKeys.length > 0 && (
           <div className="bg-[#FBF6E8] text-[#1D232E] border-b border-[#E6D6A6] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs transition-all animate-in fade-in no-print">
@@ -951,7 +951,7 @@ export function DataTable<T extends object = any>({
           <div className="overflow-x-auto w-full">
             <table className="w-full min-w-[780px] text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/70 text-neutral-500 font-semibold uppercase tracking-wider text-[10px]">
+                <tr className="border-b border-[#EAE6DC] bg-[#FBF9F4]/60 text-neutral-500 font-medium uppercase tracking-wider text-[10px]">
                   {enableMultiSelect && (
                     <th className="py-3 px-4 w-10 text-center no-print">
                       <button

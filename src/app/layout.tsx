@@ -1,7 +1,29 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { Inter, Cormorant_Garamond, Cairo } from 'next/font/google';
 import './globals.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const cormorant = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-cormorant',
+  display: 'swap',
+});
+
+const cairo = Cairo({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '600', '700'],
+  variable: '--font-cairo',
+  display: 'swap',
+});
 import { CmsConfigProvider } from '@/providers/CmsConfigProvider';
 import { MarketingPixelsTracker } from '@/components/storefront/MarketingPixelsTracker';
 import { PwaRegistrar } from '@/components/PwaRegistrar';
@@ -84,7 +106,11 @@ export default async function RootLayout({
       ? seo.metaPixelId.trim()
       : '';
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html
+      lang="fr"
+      suppressHydrationWarning
+      className={`${inter.variable} ${cormorant.variable} ${cairo.variable}`}
+    >
       <body className="min-h-screen antialiased bg-[var(--royal-bg)] text-[var(--royal-ink)]">
         {ssrMetaPixelId && (
           <Script id="royal-meta-pixel-head" strategy="afterInteractive">

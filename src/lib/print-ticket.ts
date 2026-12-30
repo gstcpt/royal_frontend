@@ -284,7 +284,7 @@ export async function printPosReceiptHtml(opts: PrintPosReceiptOptions): Promise
       ${qrDataUrl ? `
         <div class="qr-wrap"><img class="qr-img" src="${qrDataUrl}" alt="QR Ticket" /></div>
         <div class="bold mono">${escHtml(opts.reference)}</div>
-        <div class="muted">Scannez pour voir votre ticket &amp; gagner des points fidélité</div>
+        <div class="muted">Scannez pour consulter votre ticket digital QR</div>
       ` : ''}
       <div class="bold" style="margin-top:4px;">${escHtml(opts.footerText || 'Merci pour votre confiance — Royal')}</div>
     </div>

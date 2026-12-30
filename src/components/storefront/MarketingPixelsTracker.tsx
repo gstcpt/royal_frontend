@@ -528,7 +528,7 @@ export function trackMarketingEvent(
             : {}),
         };
 
-        if (cfg.metaPurchaseTrigger === 'ON_ORDER_SUBMIT') {
+        if (cfg.metaPurchaseTrigger !== 'ON_CONFIRMED') {
           const purchaseEventId = orderRef
             ? `purchase_${orderRef}`
             : buildMarketingEventId('Purchase', payload);

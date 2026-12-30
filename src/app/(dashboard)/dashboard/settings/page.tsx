@@ -20,22 +20,29 @@ import {
   Boxes,
   ExternalLink,
   AlertTriangle,
+  Download,
+  HardDrive,
 } from 'lucide-react';
 import { Button, Breadcrumb, Toast, Toggle } from '@/components/ui';
 import { fetchApi } from '@/lib/api';
 import { useRouteVisibility } from '@/providers/DashboardVisibilityProvider';
+import { useAuthStore } from '@/stores/auth.store';
 
 export default function SettingsPage() {
   const { isRouteVisible } = useRouteVisibility();
+  const { user, hasRole } = useAuthStore();
+  const isRoot =
+    (Array.isArray(user?.roles) && user.roles.includes('ROOT')) || hasRole('ROOT');
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const [companyName, setCompanyName] = useState('ROYAL LUXURY LIVING SARL');
-  const [taxId, setTaxId] = useState('1789456/A/M/000');
-  const [rcNumber, setRcNumber] = useState('B0198422023');
-  const [phone, setPhone] = useState('48 091 914');
-  const [email, setEmail] = useState('royaltn24@gmail.com');
-  const [address, setAddress] = useState('Mahdia 5100, Tunisie');
+  const [companyName, setCompanyName] = useState('');
+  const [taxId, setTaxId] = useState('');
+  const [rcNumber, setRcNumber] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
 
   const [currency, setCurrency] = useState('TND (Dinar Tunisien)');
   const [vatStandard, setVatStandard] = useState(19);
@@ -601,6 +608,62 @@ export default function SettingsPage() {
           </div>
         </div>
       </form>
+
+      {isRoot && (
+        <div className="bg-white rounded-2xl border border-[#E6E1D6] p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FBF6E8] border border-[#E6D6A6] flex items-center justify-center text-[#9A7414] shrink-0">
+              <HardDrive className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-heading font-semibold text-base text-[#1D232E]">
+                Sauvegarde Complète VPS (Base SQL + Uploads + Site Web)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5 max-w-2xl">
+                Télécharge sur votre PC une archive complète contenant le dump PostgreSQL, le dossier des médias uploads et les fichiers du site web (.rar si disponible sur le VPS, sinon .zip compatible WinRAR).
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="gold"
+            disabled={downloadingBackup}
+            onClick={async () => {
+              setDownloadingBackup(true);
+              try {
+                const token =
+                  typeof window !== 'undefined' ? localStorage.getItem('royal_token') : null;
+                const res = await fetch('/api/v1/storefront-cms/root/vps-backup', {
+                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  credentials: 'include',
+                });
+                if (!res.ok) throw new Error('Échec de la génération du backup VPS.');
+                const blob = await res.blob();
+                const disp = res.headers.get('Content-Disposition') || '';
+                const match = disp.match(/filename="?([^"]+)"?/i);
+                const filename = match?.[1] || `royal_vps_backup_${new Date().toISOString().slice(0, 10)}.zip`;
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                setFeedbackMessage(`Backup complet téléchargé (${filename}).`);
+              } catch (err: any) {
+                setFeedbackMessage(err?.message || 'Erreur téléchargement backup VPS.');
+              } finally {
+                setDownloadingBackup(false);
+              }
+            }}
+            className="text-xs px-4 py-2.5 shrink-0 flex items-center gap-2"
+          >
+            <Download className="w-4 h-4" />
+            <span>{downloadingBackup ? 'Génération archive...' : 'Télécharger Backup Complet'}</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
