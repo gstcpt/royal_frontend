@@ -76,6 +76,7 @@ interface ProductDetailData {
   variants: ProductVariantData[];
   stockStatus?: string;
   availableStock?: number;
+  freeDelivery?: boolean;
   rating?: number;
   reviewCount?: number;
   likeCount?: number;
@@ -1206,6 +1207,11 @@ export function ProductDetailClient({
                       ? `Plus que ${selectedVariantStock} pièce(s)`
                       : t('product.in_stock')}
                   </div>
+                  {(product.freeDelivery || config.globalFreeDelivery) && (
+                    <div className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
+                      Livraison Gratuite (0.000 TND)
+                    </div>
+                  )}
                 </div>
 
                 <form id="article-quick-order-form" onSubmit={handleStartQuickOrder} className="space-y-2.5">
@@ -1311,11 +1317,16 @@ export function ProductDetailClient({
                   {locale === 'ar' && product.nameAr ? product.nameAr : product.name}
                 </h1>
 
-                <div className="flex items-baseline gap-3 border-b border-[#F3F0EA] pb-4">
+                <div className="flex flex-wrap items-baseline gap-3 border-b border-[#F3F0EA] pb-4">
                   <span className="text-2xl sm:text-3xl font-heading font-black text-neutral-950">
                     {formatCurrency(activePrice, 'TND')}
                   </span>
                   {hasPromo && <span className="text-sm text-neutral-400 line-through">{formatCurrency(originalPrice, 'TND')}</span>}
+                  {(product.freeDelivery || config.globalFreeDelivery) && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold uppercase tracking-wider">
+                      Livraison Gratuite
+                    </span>
+                  )}
                 </div>
 
                 {(locale === 'ar' ? (product.shortDescAr || product.shortDescription) : product.shortDescription) && (
@@ -1515,6 +1526,11 @@ export function ProductDetailClient({
                     <span className="text-[11px] text-neutral-400">
                       {t('product.ttc_cod_note')}
                     </span>
+                    {(product.freeDelivery || config.globalFreeDelivery) && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+                        Livraison Gratuite (0.000 TND)
+                      </span>
+                    )}
                     {activePrice > 0 && (
                       <span className="text-[11px] font-semibold text-[var(--royal-gold-dark)] bg-[var(--royal-gold-light)] px-2 py-0.5 rounded-full border border-[var(--royal-border)]">
                         {locale === 'ar'

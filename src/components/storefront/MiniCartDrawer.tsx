@@ -18,7 +18,10 @@ export function MiniCartDrawer() {
 
   const items = cart?.items || [];
   const subtotal = Number(cart?.subtotal || 0);
-  const isGlobalFree = Boolean(config.globalFreeDelivery);
+  const isAllItemsFree =
+    items.length > 0 &&
+    (Boolean(cart?.allItemsFreeDelivery) || items.every((it) => Boolean(it.freeDelivery)));
+  const isGlobalFree = Boolean(config.globalFreeDelivery) || isAllItemsFree;
   const threshold = Math.max(1, Number(ux.miniCartDrawer.freeShippingThresholdTnd || 499));
   const remaining = isGlobalFree ? 0 : Math.max(0, threshold - subtotal);
   const progressPct = isGlobalFree ? 100 : Math.min(100, Math.round((subtotal / threshold) * 100));

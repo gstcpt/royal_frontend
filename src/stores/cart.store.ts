@@ -11,6 +11,7 @@ export interface CartItem {
   image?: string | null;
   quantity: number;
   unitPrice: number;
+  freeDelivery?: boolean;
   lineTotal?: number;
   totalPrice?: number;
   variant?: {
@@ -32,6 +33,7 @@ export interface Cart {
   items: CartItem[];
   subtotal: number;
   shippingAmount?: number;
+  allItemsFreeDelivery?: boolean;
   discountTotal?: number;
   taxTotal?: number;
   taxAmount?: number;
@@ -48,6 +50,7 @@ interface AddItemDto {
   sku?: string;
   productName?: string;
   image?: string;
+  freeDelivery?: boolean;
 }
 
 interface CartState {

@@ -77,6 +77,7 @@ export interface StorefrontProduct {
   isBestseller?: boolean;
   isFeatured?: boolean;
   isNewArrival?: boolean;
+  freeDelivery?: boolean;
   viewCount?: number;
   salesCount?: number;
   stockStatus?: string;
@@ -1139,13 +1140,20 @@ export function ProductCard({
               )}
 
               {/* Promo / Current Price & Old Price side by side right below the article title */}
-              <div className="flex items-baseline gap-2 flex-nowrap overflow-hidden">
-                <span className="text-[15px] font-black font-mono text-[var(--royal-primary)] leading-tight whitespace-nowrap">
-                  {formatTndCurrency(currentPrice)}
-                </span>
-                {hasPromo && (
-                  <span className="text-[11px] text-slate-400 line-through font-mono leading-tight whitespace-nowrap truncate">
-                    {formatTndCurrency(product.sellingPrice)}
+              <div className="flex items-center justify-between gap-2 flex-nowrap overflow-hidden">
+                <div className="flex items-baseline gap-2 flex-nowrap overflow-hidden">
+                  <span className="text-[15px] font-black font-mono text-[var(--royal-primary)] leading-tight whitespace-nowrap">
+                    {formatTndCurrency(currentPrice)}
+                  </span>
+                  {hasPromo && (
+                    <span className="text-[11px] text-slate-400 line-through font-mono leading-tight whitespace-nowrap truncate">
+                      {formatTndCurrency(product.sellingPrice)}
+                    </span>
+                  )}
+                </div>
+                {product.freeDelivery && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-bold uppercase tracking-wider">
+                    Livraison gratuite
                   </span>
                 )}
               </div>

@@ -60,6 +60,7 @@ import {
   DeleteConfirmModal,
   Breadcrumb,
   Toast,
+  Toggle,
 } from '@/components/ui';
 import { SavedFilterPresetsBar } from '@/components/dashboard/SavedFilterPresetsBar';
 import { formatTndCurrency, cn } from '@/lib/utils';
@@ -88,6 +89,7 @@ interface ProductItem {
   dimensionsJson?: Record<string, any>;
   isFeatured?: boolean;
   isComparable?: boolean;
+  freeDelivery?: boolean;
   status?: string;
   primaryImage?: string;
   images?: string[];
@@ -373,6 +375,7 @@ export default function DashboardArticlesPage() {
     status: 'ACTIVE',
     isFeatured: false,
     isComparable: true,
+    freeDelivery: false,
   });
 
   // Scalable Dynamic Variant Generator States (+100 families, +10 values)
@@ -586,6 +589,7 @@ export default function DashboardArticlesPage() {
       status: 'ACTIVE',
       isFeatured: false,
       isComparable: true,
+      freeDelivery: false,
     });
     setIsModalOpen(true);
   };
@@ -622,6 +626,7 @@ export default function DashboardArticlesPage() {
       promoStartDate: product.promoStartDate || '',
       promoEndDate: product.promoEndDate || '',
       taxRate: product.taxRate || 0.19,
+      freeDelivery: Boolean((product as any).freeDelivery),
       stockQuantity: Number((product as any).availableStock ?? product.dimensionsJson?.stockQuantity ?? 200),
       lowStockThreshold: Number(product.dimensionsJson?.lowStockThreshold) || 0,
       allowBackorders: Boolean(product.dimensionsJson?.allowBackorders),
@@ -894,6 +899,7 @@ export default function DashboardArticlesPage() {
       status: formData.status,
       isFeatured: formData.isFeatured,
       isComparable: formData.isComparable,
+      freeDelivery: Boolean(formData.freeDelivery),
       images: formData.images.map((url, idx) => ({
         url,
         isPrimary: idx === formData.primaryImageIndex,
@@ -1240,6 +1246,11 @@ export default function DashboardArticlesPage() {
             <div className="text-[10px] text-red-600 font-medium">
               Promo: {formatTndCurrency(item.discountPrice)}
             </div>
+          )}
+          {item.freeDelivery && (
+            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+              Livraison Gratuite
+            </span>
           )}
         </div>
       ),
@@ -2459,6 +2470,26 @@ export default function DashboardArticlesPage() {
                       { label: 'Taux Intermédiaire 13% (Services & Prestations)', value: '0.13' },
                       { label: 'Exonéré de Taxe 0%', value: '0' },
                     ]}
+                  />
+                </div>
+
+                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-bold text-neutral-900">
+                      Livraison Gratuite sur cet article (0.000 TND)
+                    </div>
+                    <p className="text-[11px] text-neutral-600 mt-0.5">
+                      {formData.freeDelivery
+                        ? 'Activée : cet article bénéficie de la livraison gratuite (0.000 TND) au panier et à la commande directe.'
+                        : 'Désactivée : la livraison reste payante selon le tarif du transporteur (8.000 TND par défaut), sauf si la livraison gratuite globale est activée.'}
+                    </p>
+                  </div>
+                  <Toggle
+                    compact
+                    size="sm"
+                    checked={Boolean(formData.freeDelivery)}
+                    onChange={(val) => setFormData({ ...formData, freeDelivery: val })}
+                    ariaLabel="Activer ou désactiver la livraison gratuite sur cet article"
                   />
                 </div>
               </div>

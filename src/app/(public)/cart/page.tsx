@@ -43,6 +43,7 @@ interface CartItem {
     stockQuantity?: number;
   }>;
   unitPrice: number;
+  freeDelivery?: boolean;
   quantity: number;
   lineTotal: number;
   availableQty: number;
@@ -211,7 +212,8 @@ export default function CartPage() {
   const discount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const subtotalAfterDiscount = Math.max(0, subtotal - discount);
   const isFreeShippingCoupon = Boolean(appliedCoupon?.freeShipping || appliedCoupon?.type === 'FREE_SHIPPING');
-  const isFreeShipping = globalFreeDelivery || isFreeShippingCoupon;
+  const allItemsFreeDelivery = items.length > 0 && items.every((it) => Boolean(it.freeDelivery));
+  const isFreeShipping = globalFreeDelivery || isFreeShippingCoupon || allItemsFreeDelivery;
   const shippingCost =
     isFreeShipping || subtotalAfterDiscount >= shippingThreshold || subtotal === 0
       ? 0
