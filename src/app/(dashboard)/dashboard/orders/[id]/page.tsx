@@ -21,12 +21,14 @@ import {
   Store,
   ArrowLeftRight,
   ExternalLink,
+  Edit,
 } from 'lucide-react';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Modal, Toast } from '@/components/ui';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import { EmailTemplateComposer, EmailComposerLocale } from '@/components/dashboard/EmailTemplateComposer';
+import { OrderEditModal } from '@/components/dashboard/OrderEditModal';
 import {
   NINE_ORDER_STATUSES,
   ORDER_STATUS_LABEL_MAP,
@@ -37,6 +39,11 @@ export default function OrderDetailsPage() {
   const params = useParams();
   const orderId = params?.id as string;
   const router = useRouter();
+  const authUser = useAuthStore((s) => s.user);
+  const isHighRanked = Boolean(
+    Array.isArray(authUser?.roles) &&
+      (authUser.roles.includes('ROOT') || authUser.roles.includes('SUPER_ADMIN')),
+  );
 
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +51,7 @@ export default function OrderDetailsPage() {
   const [statusComment, setStatusComment] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [showStatusModal, setShowStatusModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [showEmailPrompt, setShowEmailPrompt] = useState(false);
   const [emailRecipient, setEmailRecipient] = useState('');
@@ -294,6 +302,16 @@ export default function OrderDetailsPage() {
             <Mail className="w-3.5 h-3.5" />
             <span>E-mail Client / PDF</span>
           </button>
+          {isHighRanked && (
+            <button
+              type="button"
+              onClick={() => setShowEditModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-800 hover:bg-amber-100 transition shadow-xs cursor-pointer"
+            >
+              <Edit className="w-3.5 h-3.5" />
+              <span>Modifier (Prix / Livraison)</span>
+            </button>
+          )}
           <button
             onClick={() => setShowStatusModal(true)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--royal-primary)] text-[var(--royal-primary-text)] text-xs font-semibold hover:bg-[var(--royal-primary-hover)] transition shadow-xs cursor-pointer"
@@ -686,6 +704,23 @@ export default function OrderDetailsPage() {
         type={toastMsg?.type || 'success'}
         onClose={() => setToastMsg(null)}
       />
+
+      {isHighRanked && (
+        <OrderEditModal
+          isOpen={showEditModal}
+          onClose={() => setShowEditModal(false)}
+          order={order}
+          onSaved={(updated) => {
+            if (updated) setOrder(updated);
+            setToastMsg({
+              text: `Commande ${updated?.reference || order?.reference || ''} mise à jour.`,
+              type: 'success',
+            });
+            fetchOrder();
+          }}
+          onError={(msg) => setToastMsg({ text: msg, type: 'error' })}
+        />
+      )}
       </div>
     </div>
   );

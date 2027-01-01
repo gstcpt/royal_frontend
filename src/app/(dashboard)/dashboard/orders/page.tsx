@@ -15,6 +15,7 @@ import {
   ExternalLink,
   RefreshCw,
   Mail,
+  Edit,
 } from 'lucide-react';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ import { fetchApi, fetchAllPaginated } from '@/lib/api';
 import { useUxConfig } from '@/lib/ux-config';
 import { cn, formatTndCurrency } from '@/lib/utils';
 import { EmailTemplateComposer, EmailComposerLocale } from '@/components/dashboard/EmailTemplateComposer';
+import { OrderEditModal } from '@/components/dashboard/OrderEditModal';
 import { useAuthStore } from '@/stores/auth.store';
 
 export interface OrderItemProduct {
@@ -62,6 +64,7 @@ export interface OrderMasterItem {
   items: OrderItemProduct[];
   notes?: string | null;
   pendingEdit?: any;
+  raw?: any;
 }
 
 const ORDER_STATUS_OPTIONS = [
@@ -87,11 +90,12 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
 function mapOrderFromApi(o: any): OrderMasterItem {
   const addr = (o.shippingAddressJson || {}) as any;
   const firstPayment = Array.isArray(o.payments) && o.payments.length > 0 ? o.payments[0] : null;
-  const fullName = o.customer
-    ? `${o.customer.firstName || ''} ${o.customer.lastName || ''}`.trim()
-    : o.guestName ||
-      `${addr.firstName || ''} ${addr.lastName || ''}`.trim() ||
-      'Client';
+  const addrFullName = `${addr.firstName || ''} ${addr.lastName || ''}`.trim();
+  const fullName =
+    addrFullName ||
+    o.guestName ||
+    (o.customer ? `${o.customer.firstName || ''} ${o.customer.lastName || ''}`.trim() : '') ||
+    'Client';
 
   return {
     id: o.id,
@@ -107,8 +111,8 @@ function mapOrderFromApi(o: any): OrderMasterItem {
           firstPayment?.method ||
           'Paiement à la livraison',
     customerName: fullName,
-    customerEmail: o.customer?.email || o.guestEmail || '—',
-    customerPhone: o.customer?.phone || o.guestPhone || addr.phone || '—',
+    customerEmail: addr.email || o.guestEmail || o.customer?.email || '—',
+    customerPhone: addr.phone || o.guestPhone || o.customer?.phone || '—',
     isGuest: !o.customer?.userId && Boolean(o.guestEmail || o.guestName),
     shippingAddress: [addr.street, addr.street2].filter(Boolean).join(', ') || 'Non renseignée',
     city: [addr.city, addr.state].filter(Boolean).join(' — ') || 'Tunisie',
@@ -120,6 +124,7 @@ function mapOrderFromApi(o: any): OrderMasterItem {
     createdAt: o.createdAt || new Date().toISOString(),
     notes: o.notes || null,
     pendingEdit: o.guestData?.pendingEdit || null,
+    raw: o,
     items: Array.isArray(o.items)
       ? o.items.map((it: any) => ({
           id: it.id,
@@ -186,6 +191,7 @@ export default function DashboardOrdersPage() {
     }
   };
   const [selectedOrder, setSelectedOrder] = useState<OrderMasterItem | null>(null);
+  const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [bulkDeleteOrderIds, setBulkDeleteOrderIds] = useState<string[]>([]);
   const [nextStatus, setNextStatus] = useState('');
@@ -664,6 +670,16 @@ export default function DashboardOrdersPage() {
             >
               <Eye className="w-3.5 h-3.5" />
             </button>
+            {isHighRanked && (
+              <button
+                type="button"
+                onClick={() => setEditingOrder(row.raw || row)}
+                className="p-1.5 rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition shadow-2xs cursor-pointer"
+                title="Modifier commande : localisation, prix & livraison (ROOT / SUPER_ADMIN)"
+              >
+                <Edit className="w-3.5 h-3.5" />
+              </button>
+            )}
             <Link
               href={`/dashboard/orders/${row.id}`}
               className="p-1.5 rounded-lg text-neutral-700 bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 transition shadow-2xs"
@@ -911,6 +927,16 @@ export default function DashboardOrdersPage() {
                   <Mail className="w-3.5 h-3.5" />
                   <span>E-mail / PDF</span>
                 </Button>
+                {isHighRanked && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setEditingOrder(selectedOrder.raw || selectedOrder)}
+                    className="text-xs px-3.5 py-2 flex items-center gap-1.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                  >
+                    <Edit className="w-3.5 h-3.5" />
+                    <span>Modifier (Prix / Livraison)</span>
+                  </Button>
+                )}
                 <Link
                   href={`/dashboard/orders/${selectedOrder.id}`}
                   className="text-xs px-3.5 py-2 rounded-xl border border-neutral-200 hover:bg-neutral-50 font-semibold text-neutral-800 inline-flex items-center gap-1.5"
@@ -1302,6 +1328,22 @@ export default function DashboardOrdersPage() {
         title="Archiver les commandes sélectionnées"
         description={`Confirmez-vous la suppression / l’archivage des ${bulkDeleteOrderIds.length} commande(s) sélectionnée(s) ?`}
       />
+
+      {isHighRanked && (
+        <OrderEditModal
+          isOpen={!!editingOrder}
+          onClose={() => setEditingOrder(null)}
+          order={editingOrder}
+          onSaved={async (updated) => {
+            showFeedback('success', `Commande ${updated?.reference || ''} modifiée avec succès.`);
+            if (selectedOrder && updated?.id === selectedOrder.id) {
+              setSelectedOrder(mapOrderFromApi(updated));
+            }
+            await loadOrders();
+          }}
+          onError={(msg) => showFeedback('error', msg)}
+        />
+      )}
     </div>
   );
 }
